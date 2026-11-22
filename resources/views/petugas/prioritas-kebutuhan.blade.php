@@ -1,4 +1,4 @@
-@extends('layouts.petugas')
+﻿@extends('layouts.petugas')
 @section('title', 'Prioritas Kebutuhan')
 
 @section('content')
@@ -21,17 +21,17 @@
 
     @php $groups = [
         ['Mendesak', 'red', [
-            ['Aula Kantor Camat Banda Sakti','Paket Sembako','KBT-001','150 Paket belum terpenuhi dari 150','0% terpenuhi','24 Okt, pembayaran 24/10/74, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak, hampir seluruh kebutuhan belum terpenuhi 24 kord lokal terkini. Hanya Mendesak'],
-            ['Aula Kantor Camat Banda Sakti','Air Mineral Kemasan','KBT-002','60 Dus belum terpenuhi dari 60','0% terpenuhi','14 Okt, pembayaran 24/10/74, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak, kategori minum (Air Minum), hanya salam'],
+            ['Aula Kantor Camat Banda Sakti','Paket Sembako','KBT-001','150 Paket belum terpenuhi dari 150','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak. Hampir seluruh kebutuhan belum terpenuhi.'],
+            ['Aula Kantor Camat Banda Sakti','Air Mineral Kemasan','KBT-002','60 Dus belum terpenuhi dari 60','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak. Kategori Air Minum, belum ada stok dialokasikan.'],
         ]],
         ['Prioritas Tinggi', 'orange', [
-            ['GOR Kota Lhokseumawe','Selimut Dewasa','KBT-004','120 Lembar belum terpenuhi dari 120','0% terpenuhi','23 lps, pembayaran 24/10/24, 03:20 oleh Cut Nurmala','Tinggi','Rendah: Mendesak (17 pas terdampak, al, dari ya: crit. kebutuhan ini terpenuhi. Barang kondisi ada. Harus ajas'),
-            ['Hagu Selatan','Popok Bayi & Susu Formula','KBT-005','30 Paket belum terpenuhi dari 30','0% terpenuhi','10 lps, pembayaran 24/10/24, 03:20 oleh Cut Nurmala','Tinggi','Rendah: Mendesak (alur terdampak bawah sering. Barang kondisi ada. Harus ajas'],
+            ['GOR Kota Lhokseumawe','Selimut Dewasa','KBT-004','120 Lembar belum terpenuhi dari 120','0% terpenuhi','24 Okt 2026, 03:20 oleh Cut Nurmala','Tinggi','17 jiwa terdampak. Stok tersedia di gudang, perlu segera dialokasikan.'],
+            ['Hagu Selatan','Popok Bayi & Susu Formula','KBT-005','30 Paket belum terpenuhi dari 30','0% terpenuhi','24 Okt 2026, 03:20 oleh Cut Nurmala','Tinggi','Kelompok rentan anak. Stok tersedia di gudang, perlu segera dialokasikan.'],
         ]],
         ['Prioritas Normal', 'gray', [
-            ['Lancang Garam','Paket Kebersihan','KBT-006','80 Paket belum terpenuhi dari 80','0% terpenuhi','47lps, pembayaran 24/10/24, 05:30 oleh Cut Nurmala','Sedang','Tinggi: 80 pas terdampak, al. stok belum ada.'],
-            ['Gedung Serbaguna Muara Satu','Pakaian Layak Pakai','KBT-007','20 Dus belum terpenuhi dari 20','17 pas, pembayaran 24/10/24, 05:30 oleh Cut Nurmala','Sedang','Tinggi: 80 pas terdampak, al. stok belum ada. Hanya 5 pas'],
-            ['SDN 1 Banda Sakti','Air Bersih Galon 19L','KBT-008','30 Unit belum terpenuhi dari 30','4lps, pembayaran 24/10/24, 05:30 oleh Cut Nurmala','Rendah','Sedang: 30 pas terdampak, ada yang setoran, harus ajas'],
+            ['Lancang Garam','Paket Kebersihan','KBT-006','80 Paket belum terpenuhi dari 80','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Sedang','80 jiwa terdampak. Stok belum tersedia.'],
+            ['Gedung Serbaguna Muara Satu','Pakaian Layak Pakai','KBT-007','20 Dus belum terpenuhi dari 20','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Sedang','Kebutuhan sekunder. Stok belum tersedia.'],
+            ['SDN 1 Banda Sakti','Air Bersih Galon 19L','KBT-008','30 Unit belum terpenuhi dari 30','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Rendah','30 jiwa terdampak. Dapat ditunda sementara.'],
         ]],
     ];
     $colors = ['red'=>['border-red-200','bg-red-50','bg-red-100 text-red-700','text-red-700'],'orange'=>['border-orange-200','bg-orange-50','bg-orange-100 text-orange-700','text-orange-700'],'gray'=>['border-gray-200','bg-gray-50','bg-gray-100 text-gray-600','text-gray-600']];
@@ -63,7 +63,7 @@
                     <p class="text-xs text-gray-500"><span class="font-semibold text-gray-700">Saran sistem:</span> {{ $k[7] }}</p>
                     <span class="inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full {{ $c[2] }}">{{ $k[6] }}</span>
                 </div>
-                <button onclick="alert('Demo: Dialokasikan!')" class="w-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 py-2 rounded-lg transition-colors">→ Alokasikan</button>
+                <a href="{{ route('petugas.alokasi-bantuan') }}" class="block w-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 py-2 rounded-lg transition-colors text-center">→ Alokasikan</a>
             </div>
             @endforeach
         </div>

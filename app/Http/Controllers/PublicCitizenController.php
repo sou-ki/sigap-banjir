@@ -23,7 +23,7 @@ class PublicCitizenController extends Controller
 
     public function evacuationForm()
     {
-        return view('dashboard.permintaan-evakuasi');
+        return view('permintaan-evakuasi');
     }
 
     public function submitEvacuationRequest(Request $request)
