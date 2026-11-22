@@ -63,6 +63,22 @@ Migration Laravel menjadi sumber skema database. Migration tambahan membentuk ta
 
 Jika database dibuat dari dump SQL lama, atur koneksi MySQL di `.env`, lalu jalankan `php artisan migrate` untuk membuat tabel dari migration yang belum tercatat. Jangan menjalankan `migrate:fresh` pada database yang datanya ingin dipertahankan.
 
+## Backend operasional untuk Blade
+
+Endpoint data dan aksi operasional tersedia terpisah di bawah `/backend`; endpoint ini tidak merender atau mengubah template Blade. Untuk mengaktifkan hak akses awal, jalankan `php artisan db:seed` setelah migrasi. Permintaan dari Blade dapat dikirim melalui form/session Laravel atau `fetch` dengan CSRF token; kirim header `Accept: application/json` untuk menerima JSON, validasi 422, dan respons berstatus HTTP.
+
+| Area | Endpoint dasar |
+|---|---|
+| Data publik peta/pengungsian | `GET /backend/public/flood-reports`, `GET /backend/public/shelters` |
+| Kirim laporan/evakuasi dan cek status | `POST /backend/public/flood-reports`, `POST /backend/public/evacuation-requests`, `POST /backend/public/status` |
+| Petugas | `/backend/petugas/dashboard`, `/reports`, `/shelters`, `/roads`, `/evacuation-routes`, `/statistics` |
+| Logistik | `/backend/logistics/stocks`, `/needs`, `/allocations`, `/distributions`, `/movements`, `/history` |
+| Koordinator relawan | `/backend/koordinator/volunteers`, `/skills`, `/volunteer-needs`, `/assignments` |
+| Admin | `/backend/admin/dashboard`, `/users`, `/activity-logs`, `/settings`, `/permissions` |
+| Profil pengguna | `GET` dan `PATCH /backend/profile` |
+
+Endpoint internal memerlukan login, akun aktif, peran yang sesuai, dan izin seeded. Endpoint mutasi mencatat audit; operasi stok/alokasi/pengiriman dan penugasan relawan menggunakan transaksi serta pemeriksaan status/ketersediaan. Blade yang ada masih perlu dihubungkan ke endpoint tersebut pada tahap integrasi UI.
+
 ## Pelaporan Warga Tanpa Login
 
 Warga dapat mengirim laporan banjir di `/lapor-banjir` atau permintaan evakuasi di `/permintaan-evakuasi` tanpa masuk atau membuat akun. Nomor HP dipakai petugas untuk tindak lanjut dan untuk mengecek status di `/cek-status` bersama nomor referensi yang ditampilkan setelah pengiriman.

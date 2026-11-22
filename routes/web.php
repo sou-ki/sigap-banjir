@@ -2,10 +2,19 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvacuationRequestController;
+use App\Http\Controllers\EvacuationRouteController;
 use App\Http\Controllers\FloodReportController;
+use App\Http\Controllers\LogisticsController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicCitizenController;
+use App\Http\Controllers\PublicDataController;
 use App\Http\Controllers\RegisterController;
+use App\Http\Controllers\RoadConditionController;
+use App\Http\Controllers\ShelterController;
+use App\Http\Controllers\SystemAdminController;
+use App\Http\Controllers\VolunteerController;
 use Illuminate\Support\Facades\Route;
 
 // ── Public pages ──────────────────────────────────────────────────────────────
@@ -108,3 +117,153 @@ Route::prefix('admin')->name('admin.')
         Route::get('/pengaturan-sistem', fn () => view('admin.pengaturan-sistem'))->name('pengaturan-sistem');
         Route::get('/profil', fn () => view('admin.profil'))->name('profil');
     });
+
+// Backend endpoints are intentionally separate from Blade rendering.
+Route::prefix('backend')->name('backend.')->group(function () {
+    Route::prefix('public')->name('public.')->group(function () {
+        Route::get('/evacuation-options', [PublicDataController::class, 'evacuationOptions'])->name('evacuation-options');
+        Route::get('/flood-reports', [PublicDataController::class, 'floodReports'])->name('flood-reports');
+        Route::post('/flood-reports', [FloodReportController::class, 'store'])
+            ->middleware('throttle:5,1')->name('flood-reports.store');
+        Route::get('/shelters', [PublicDataController::class, 'shelters'])->name('shelters');
+        Route::post('/evacuation-requests', [PublicCitizenController::class, 'submitEvacuationRequest'])
+            ->middleware('throttle:3,1')->name('evacuation-requests.store');
+        Route::post('/status', [PublicCitizenController::class, 'track'])
+            ->middleware('throttle:6,1')->name('status.lookup');
+    });
+
+    Route::middleware(['auth', 'active'])->prefix('profile')->name('profile.')->group(function () {
+        Route::get('/', [ProfileController::class, 'show'])->middleware('permission:profile,view')->name('show');
+        Route::patch('/', [ProfileController::class, 'update'])->middleware('permission:profile,update')->name('update');
+    });
+
+    Route::middleware(['auth', 'active', 'role:petugas_bpbd'])
+        ->prefix('petugas')->name('petugas.')->group(function () {
+            Route::get('/dashboard', [DashboardController::class, 'petugas'])
+                ->middleware('permission:petugas.dashboard,view')->name('dashboard');
+            Route::get('/reports', [FloodReportController::class, 'backendIndex'])
+                ->middleware('permission:petugas.reports,view')->name('reports.index');
+            Route::post('/reports/incident', [FloodReportController::class, 'storeStaffIncident'])
+                ->middleware('permission:petugas.reports,create')->name('reports.store');
+            Route::patch('/reports/{report}/status', [FloodReportController::class, 'transitionStatus'])
+                ->middleware('permission:petugas.reports,update')->name('reports.status');
+            Route::get('/shelters', [ShelterController::class, 'index'])
+                ->middleware('permission:petugas.shelters,view')->name('shelters.index');
+            Route::post('/shelters', [ShelterController::class, 'store'])
+                ->middleware('permission:petugas.shelters,create')->name('shelters.store');
+            Route::patch('/shelters/{shelter}', [ShelterController::class, 'update'])
+                ->middleware('permission:petugas.shelters,update')->name('shelters.update');
+            Route::patch('/shelters/{shelter}/status', [ShelterController::class, 'updateStatus'])
+                ->middleware('permission:petugas.shelters,update')->name('shelters.status');
+            Route::post('/shelters/{shelter}/occupancy-adjustments', [ShelterController::class, 'adjustOccupancy'])
+                ->middleware('permission:petugas.shelters,update')->name('shelters.occupancy-adjustments.store');
+            Route::get('/roads', [RoadConditionController::class, 'index'])
+                ->middleware('permission:petugas.roads,view')->name('roads.index');
+            Route::post('/roads', [RoadConditionController::class, 'store'])
+                ->middleware('permission:petugas.roads,create')->name('roads.store');
+            Route::patch('/roads/{roadCondition}', [RoadConditionController::class, 'update'])
+                ->middleware('permission:petugas.roads,update')->name('roads.update');
+            Route::get('/evacuation-routes', [EvacuationRouteController::class, 'index'])
+                ->middleware('permission:petugas.evacuation_routes,view')->name('evacuation-routes.index');
+            Route::post('/evacuation-routes', [EvacuationRouteController::class, 'store'])
+                ->middleware('permission:petugas.evacuation_routes,create')->name('evacuation-routes.store');
+            Route::patch('/evacuation-routes/{evacuationRoute}', [EvacuationRouteController::class, 'update'])
+                ->middleware('permission:petugas.evacuation_routes,update')->name('evacuation-routes.update');
+            Route::patch('/evacuation-routes/{evacuationRoute}/status', [EvacuationRouteController::class, 'updateStatus'])
+                ->middleware('permission:petugas.evacuation_routes,update')->name('evacuation-routes.status');
+            Route::get('/statistics', [DashboardController::class, 'statistics'])
+                ->middleware('permission:petugas.statistics,view')->name('statistics');
+        });
+
+    Route::middleware(['auth', 'active', 'role:petugas_bpbd,koordinator_relawan'])
+        ->prefix('logistics')->name('logistics.')->group(function () {
+            Route::get('/stocks', [LogisticsController::class, 'stocks'])
+                ->middleware('permission:logistics.operations,view')->name('stocks.index');
+            Route::post('/stocks', [LogisticsController::class, 'storeStock'])
+                ->middleware('permission:logistics.operations,create')->name('stocks.store');
+            Route::patch('/stocks/{stockItem}', [LogisticsController::class, 'updateStock'])
+                ->middleware('permission:logistics.operations,update')->name('stocks.update');
+            Route::post('/stocks/{stockItem}/movements', [LogisticsController::class, 'adjustStock'])
+                ->middleware('permission:logistics.operations,update')->name('stocks.movements.store');
+            Route::get('/movements', [LogisticsController::class, 'movements'])
+                ->middleware('permission:logistics.operations,view')->name('movements.index');
+            Route::get('/needs', [LogisticsController::class, 'needs'])
+                ->middleware('permission:logistics.operations,view')->name('needs.index');
+            Route::post('/needs', [LogisticsController::class, 'storeNeed'])
+                ->middleware('permission:logistics.operations,create')->name('needs.store');
+            Route::patch('/needs/{logisticsNeed}/review', [LogisticsController::class, 'reviewNeed'])
+                ->middleware('permission:logistics.operations,update')->name('needs.review');
+            Route::get('/allocations', [LogisticsController::class, 'allocations'])
+                ->middleware('permission:logistics.operations,view')->name('allocations.index');
+            Route::post('/allocations', [LogisticsController::class, 'storeAllocation'])
+                ->middleware('permission:logistics.operations,create')->name('allocations.store');
+            Route::patch('/allocations/{reliefAllocation}/status', [LogisticsController::class, 'updateAllocationStatus'])
+                ->middleware('permission:logistics.operations,approve')->name('allocations.status');
+            Route::post('/allocations/{reliefAllocation}/dispatch', [LogisticsController::class, 'dispatch'])
+                ->middleware('permission:logistics.operations,approve')->name('allocations.dispatch');
+            Route::get('/distributions', [LogisticsController::class, 'distributions'])
+                ->middleware('permission:logistics.operations,view')->name('distributions.index');
+            Route::patch('/distributions/{reliefDistribution}', [LogisticsController::class, 'updateDistribution'])
+                ->middleware('permission:logistics.operations,confirm')->name('distributions.update');
+            Route::get('/history', [LogisticsController::class, 'history'])
+                ->middleware('permission:logistics.operations,view')->name('history');
+        });
+
+    Route::middleware(['auth', 'active', 'role:koordinator_relawan'])
+        ->prefix('koordinator')->name('koordinator.')->group(function () {
+            Route::get('/dashboard', [DashboardController::class, 'koordinator'])
+                ->middleware('permission:koordinator.dashboard,view')->name('dashboard');
+            Route::get('/volunteers', [VolunteerController::class, 'volunteers'])
+                ->middleware('permission:koordinator.volunteers,view')->name('volunteers.index');
+            Route::post('/volunteers', [VolunteerController::class, 'storeVolunteer'])
+                ->middleware('permission:koordinator.volunteers,create')->name('volunteers.store');
+            Route::patch('/volunteers/{volunteer}', [VolunteerController::class, 'updateVolunteer'])
+                ->middleware('permission:koordinator.volunteers,update')->name('volunteers.update');
+            Route::patch('/volunteers/{volunteer}/status', [VolunteerController::class, 'updateVolunteerStatus'])
+                ->middleware('permission:koordinator.volunteers,update')->name('volunteers.status');
+            Route::get('/skills', [VolunteerController::class, 'skills'])
+                ->middleware('permission:koordinator.volunteers,view')->name('skills.index');
+            Route::post('/skills', [VolunteerController::class, 'storeSkill'])
+                ->middleware('permission:koordinator.volunteers,create')->name('skills.store');
+            Route::get('/volunteer-needs', [VolunteerController::class, 'needs'])
+                ->middleware('permission:koordinator.volunteers,view')->name('volunteer-needs.index');
+            Route::post('/volunteer-needs', [VolunteerController::class, 'storeNeed'])
+                ->middleware('permission:koordinator.volunteers,create')->name('volunteer-needs.store');
+            Route::patch('/volunteer-needs/{volunteerNeed}', [VolunteerController::class, 'updateNeed'])
+                ->middleware('permission:koordinator.volunteers,update')->name('volunteer-needs.update');
+            Route::patch('/volunteer-needs/{volunteerNeed}/status', [VolunteerController::class, 'updateNeedStatus'])
+                ->middleware('permission:koordinator.volunteers,update')->name('volunteer-needs.status');
+            Route::get('/assignments', [VolunteerController::class, 'assignments'])
+                ->middleware('permission:koordinator.volunteers,view')->name('assignments.index');
+            Route::post('/assignments', [VolunteerController::class, 'assign'])
+                ->middleware('permission:koordinator.volunteers,create')->name('assignments.store');
+            Route::patch('/assignments/{volunteerAssignment}', [VolunteerController::class, 'updateAssignment'])
+                ->middleware('permission:koordinator.volunteers,update')->name('assignments.update');
+        });
+
+    Route::middleware(['auth', 'active', 'role:admin_sistem'])
+        ->prefix('admin')->name('admin.')->group(function () {
+            Route::get('/dashboard', [DashboardController::class, 'admin'])
+                ->middleware('permission:admin.dashboard,view')->name('dashboard');
+            Route::get('/users', [AdminController::class, 'backendUsers'])
+                ->middleware('permission:admin.users,view')->name('users.index');
+            Route::post('/users', [AdminController::class, 'tambahPengguna'])
+                ->middleware('permission:admin.users,create')->name('users.store');
+            Route::patch('/users/{user}', [AdminController::class, 'updateUser'])
+                ->middleware('permission:admin.users,update')->name('users.update');
+            Route::patch('/users/{user}/toggle', [AdminController::class, 'toggleStatus'])
+                ->middleware('permission:admin.users,update')->name('users.toggle');
+            Route::delete('/users/{user}', [AdminController::class, 'hapusPengguna'])
+                ->middleware('permission:admin.users,update')->name('users.destroy');
+            Route::get('/activity-logs', [SystemAdminController::class, 'activityLogs'])
+                ->middleware('permission:admin.activity_logs,view')->name('activity-logs.index');
+            Route::get('/settings', [SystemAdminController::class, 'settings'])
+                ->middleware('permission:admin.settings,view')->name('settings.index');
+            Route::put('/settings', [SystemAdminController::class, 'updateSettings'])
+                ->middleware('permission:admin.settings,update')->name('settings.update');
+            Route::get('/permissions', [SystemAdminController::class, 'permissions'])
+                ->middleware('permission:admin.permissions,view')->name('permissions.index');
+            Route::put('/permissions', [SystemAdminController::class, 'updatePermissions'])
+                ->middleware('permission:admin.permissions,update')->name('permissions.update');
+        });
+});

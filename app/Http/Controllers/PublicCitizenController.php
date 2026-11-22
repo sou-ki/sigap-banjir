@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-class PublicCitizenController extends Controller
+class PublicCitizenController extends BackendController
 {
     private const VULNERABLE_GROUPS = [
         'lansia',
@@ -86,8 +86,18 @@ class PublicCitizenController extends Controller
             return $requestModel;
         });
 
-        return redirect()
-            ->route('status-warga')
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Permintaan evakuasi berhasil dikirim.',
+                'data' => [
+                    'reference' => $requestModel->request_number,
+                    'type' => 'evacuation_request',
+                    'status' => $requestModel->status,
+                ],
+            ], 201);
+        }
+
+        return redirect()->route('status-warga')
             ->with('submitted_reference', $requestModel->request_number)
             ->with('submission_type', 'evacuation_request');
     }
@@ -146,9 +156,20 @@ class PublicCitizenController extends Controller
             }
 
             if (! $result) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Data tidak ditemukan. Periksa kembali nomor referensi dan nomor HP.',
+                        'errors' => ['lookup' => ['Data tidak ditemukan. Periksa kembali nomor referensi dan nomor HP.']],
+                    ], 404);
+                }
+
                 return back()->withInput($request->only('type', 'reference'))
                     ->withErrors(['lookup' => 'Data tidak ditemukan. Periksa kembali nomor referensi dan nomor HP.']);
             }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $result]);
         }
 
         return view('status-warga', compact('reference', 'type', 'result'));

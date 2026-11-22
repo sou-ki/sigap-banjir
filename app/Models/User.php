@@ -28,8 +28,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'is_active'         => 'boolean',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -55,26 +55,39 @@ class User extends Authenticatable
         return $this->role === 'admin_sistem';
     }
 
+    public function hasPermission(string $key, string $action = 'view'): bool
+    {
+        if (! in_array($action, ['view', 'create', 'update', 'approve', 'confirm'], true)) {
+            return false;
+        }
+
+        return RolePermission::query()
+            ->where('role', $this->role)
+            ->whereHas('permission', fn ($query) => $query->where('key', $key))
+            ->where('can_'.$action, true)
+            ->exists();
+    }
+
     /** Redirect path setelah login */
     public function dashboardRoute(): string
     {
-        return match($this->role) {
-            'admin_sistem'        => route('admin.dashboard'),
-            'petugas_bpbd'        => route('petugas.dashboard'),
+        return match ($this->role) {
+            'admin_sistem' => route('admin.dashboard'),
+            'petugas_bpbd' => route('petugas.dashboard'),
             'koordinator_relawan' => route('koordinator.dashboard'),
-            default               => route('home'),
+            default => route('home'),
         };
     }
 
     /** Label peran untuk tampilan */
     public function roleLabel(): string
     {
-        return match($this->role) {
-            'masyarakat'          => 'Masyarakat',
-            'petugas_bpbd'        => 'Petugas BPBD',
+        return match ($this->role) {
+            'masyarakat' => 'Masyarakat',
+            'petugas_bpbd' => 'Petugas BPBD',
             'koordinator_relawan' => 'Koordinator Relawan',
-            'admin_sistem'        => 'Admin Sistem',
-            default               => 'Pengguna',
+            'admin_sistem' => 'Admin Sistem',
+            default => 'Pengguna',
         };
     }
 
@@ -82,10 +95,11 @@ class User extends Authenticatable
     public function initials(): string
     {
         $words = explode(' ', trim($this->name));
-        $init  = strtoupper(substr($words[0], 0, 1));
+        $init = strtoupper(substr($words[0], 0, 1));
         if (count($words) > 1) {
             $init .= strtoupper(substr($words[1], 0, 1));
         }
+
         return $init;
     }
 }

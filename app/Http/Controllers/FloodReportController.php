@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
-class FloodReportController extends Controller
+class FloodReportController extends BackendController
 {
     private const IMPACTS = [
         'rumah_terendam',
@@ -121,6 +121,13 @@ class FloodReportController extends Controller
             return $report;
         });
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Kejadian banjir berhasil dicatat.',
+                'data' => $report,
+            ], 201);
+        }
+
         return redirect()
             ->route('petugas.peta-monitoring')
             ->with('status', "Kejadian {$report->report_number} berhasil dicatat dan ditampilkan di peta.");
@@ -128,7 +135,7 @@ class FloodReportController extends Controller
 
     public function store(Request $request)
     {
-        $isPublic = $request->routeIs('lapor-banjir.store');
+        $isPublic = $request->routeIs('lapor-banjir.store', 'backend.public.flood-reports.store');
         $validated = $request->validate([
             'title' => [$isPublic ? 'nullable' : 'required', 'string', 'min:8', 'max:150'],
             'description' => ['required', 'string', 'min:20', 'max:5000'],
@@ -242,6 +249,17 @@ class FloodReportController extends Controller
             return $report;
         });
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Laporan banjir berhasil dikirim.',
+                'data' => [
+                    'reference' => $report->report_number,
+                    'type' => 'flood_report',
+                    'status' => $report->status,
+                ],
+            ], 201);
+        }
+
         if ($isPublic) {
             return redirect()
                 ->route('status-warga')
@@ -297,6 +315,60 @@ class FloodReportController extends Controller
             ->withQueryString();
 
         return view('petugas.verifikasi-laporan', compact('reports', 'status'));
+    }
+
+    public function backendIndex(Request $request)
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::in(['pending', 'needs_clarification', 'verified', 'rejected', 'in_progress', 'resolved'])],
+            'danger_level' => ['nullable', Rule::in(['low', 'medium', 'high'])],
+            'search' => ['nullable', 'string', 'max:150'],
+        ]);
+        $reports = FloodReport::query()
+            ->with(['reporter:id,name', 'verifier:id,name', 'photos'])
+            ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when($validated['danger_level'] ?? null, fn (Builder $query, string $level) => $query->where('danger_level', $level))
+            ->when($validated['search'] ?? null, function (Builder $query, string $search): void {
+                $query->where(function (Builder $query) use ($search): void {
+                    $query->where('report_number', 'like', "%{$search}%")
+                        ->orWhere('title', 'like', "%{$search}%")
+                        ->orWhere('village', 'like', "%{$search}%");
+                });
+            })
+            ->latest('occurred_at')
+            ->paginate(min(max($request->integer('per_page', 15), 1), 100))
+            ->withQueryString();
+
+        return response()->json($reports);
+    }
+
+    public function transitionStatus(Request $request, FloodReport $report)
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['in_progress', 'resolved'])],
+            'verification_note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($request, $report, $validated): void {
+            $lockedReport = FloodReport::query()->lockForUpdate()->findOrFail($report->id);
+            $allowedTransitions = [
+                'verified' => ['in_progress'],
+                'in_progress' => ['resolved'],
+            ];
+            abort_unless(in_array($validated['status'], $allowedTransitions[$lockedReport->status] ?? [], true), 409, 'Perubahan status kejadian tidak diizinkan.');
+
+            $previousStatus = $lockedReport->status;
+            $lockedReport->update([
+                'status' => $validated['status'],
+                'verification_note' => $validated['verification_note'] ?? $lockedReport->verification_note,
+            ]);
+            $this->activityLogger->log($request, 'flood_report', $validated['status'], $lockedReport, [
+                'from_status' => $previousStatus,
+                'to_status' => $validated['status'],
+            ]);
+        });
+
+        return $this->respond($request, $report->fresh(), 'Status kejadian berhasil diperbarui.');
     }
 
     public function verify(Request $request, FloodReport $report)
