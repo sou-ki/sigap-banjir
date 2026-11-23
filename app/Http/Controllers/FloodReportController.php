@@ -66,7 +66,7 @@ class FloodReportController extends BackendController
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:8', 'max:150'],
-            'description' => ['required', 'string', 'min:20', 'max:5000'],
+            'description' => ['required', 'string', 'max:5000'],
             'occurred_at' => ['required', 'date', 'before_or_equal:now'],
             'village' => ['required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
@@ -138,7 +138,7 @@ class FloodReportController extends BackendController
         $isPublic = $request->routeIs('lapor-banjir.store', 'backend.public.flood-reports.store');
         $validated = $request->validate([
             'title' => [$isPublic ? 'nullable' : 'required', 'string', 'min:8', 'max:150'],
-            'description' => ['required', 'string', 'min:20', 'max:5000'],
+            'description' => ['required', 'string', 'max:5000'],
             'occurred_at' => ['required', 'date', 'before_or_equal:now'],
             'village' => ['required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
@@ -158,7 +158,6 @@ class FloodReportController extends BackendController
             'agreement' => ['accepted'],
         ], [
             'title.min' => 'Judul laporan minimal 8 karakter.',
-            'description.min' => 'Deskripsi kondisi banjir minimal 20 karakter.',
             'occurred_at.before_or_equal' => 'Waktu kejadian tidak boleh di masa depan.',
             'photos.max' => 'Maksimal 5 foto untuk setiap laporan.',
             'photos.*.image' => 'Setiap berkas harus berupa foto.',

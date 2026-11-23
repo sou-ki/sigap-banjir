@@ -22,9 +22,8 @@
 
     {{-- Tabs --}}
     <div class="flex gap-3 mb-4 border-b border-gray-200">
-        <button class="pb-2 text-sm font-semibold text-teal-600 border-b-2 border-teal-600">Dihimpun Relawan 3</button>
-        <button class="pb-2 text-sm font-medium text-gray-500 hover:text-gray-700">Seluruh Inventaris Bersama 10</button>
-        <button class="pb-2 text-sm font-medium text-gray-500 hover:text-gray-700">Riwayat Stok</button>
+        <a href="{{ route('koordinator.bantuan-dihimpun') }}" class="pb-2 text-sm font-semibold {{ $scope === 'mine' ? 'text-teal-600 border-b-2 border-teal-600' : 'text-gray-500 hover:text-gray-700' }}">Dihimpun Relawan</a>
+        <a href="{{ route('koordinator.bantuan-dihimpun', ['scope' => 'all']) }}" class="pb-2 text-sm font-medium {{ $scope === 'all' ? 'text-teal-600 border-b-2 border-teal-600' : 'text-gray-500 hover:text-gray-700' }}">Seluruh Inventaris Bersama</a>
     </div>
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -38,27 +37,25 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                    @php $bantuan = [
-                        ['BNT-007','Minyakan','Bahan Makanan','170 Dus','170','Donasi Masyarakat','Posko Logistik Relawan Banda Sakti','Teuku Faisal · Koordinator Relawan'],
-                        ['BNT-006','Selimut Dewasa','Selimut','240 Lembar','240','Donasi Masyarakat','Posko Logistik Relawan Banda Sakti','Teuku Faisal · Koordinator Relawan'],
-                        ['BNT-007','Pakaian Layak Pakai Dewasa & Anak','Pakaian','45 Dus','45','Relawan','Posko Logistik Relawan Banda Sakti','Teuku Faisal · Koordinator Relawan'],
-                    ]; @endphp
-                    @foreach($bantuan as $b)
+                    @forelse($stocks as $stock)
                     <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-xs font-mono text-gray-500">{{ $b[0] }}</td>
-                        <td class="px-4 py-3 font-semibold text-gray-900">{{ $b[1] }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ $b[2] }}</td>
-                        <td class="px-4 py-3 text-xs font-bold text-gray-900">{{ $b[3] }}</td>
-                        <td class="px-4 py-3 text-xs text-teal-600 font-semibold">{{ $b[4] }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ $b[5] }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ $b[6] }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ $b[7] }}</td>
+                        <td class="px-4 py-3 text-xs font-mono text-gray-500">{{ $stock->item_code }}</td>
+                        <td class="px-4 py-3 font-semibold text-gray-900">{{ $stock->name }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $stock->category ?? '-' }}</td>
+                        <td class="px-4 py-3 text-xs font-bold text-gray-900">{{ $stock->quantity }} {{ $stock->unit }}</td>
+                        <td class="px-4 py-3 text-xs text-teal-600 font-semibold">{{ $stock->quantity }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $stock->source ?? '-' }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $stock->storage_location ?? '-' }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $stock->contributor?->name ?? $stock->responsible?->name ?? '-' }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $stock->responsible?->name ?? '-' }}</td>
                     </tr>
-                    @endforeach
+                    @empty
+                    <tr><td colspan="9" class="px-4 py-8 text-center text-sm text-gray-400">Belum ada bantuan yang dicatat.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="px-4 py-2.5 text-xs text-gray-400 border-t border-gray-100">Menampilkan 3 dari 3 data</div>
+        <div class="px-4 py-2.5 text-xs text-gray-400 border-t border-gray-100">Menampilkan {{ $stocks->count() }} dari {{ $scope === 'mine' ? 'bantuan yang dihimpun' : 'inventaris bersama' }}</div>
     </div>
 </div>
 
@@ -71,69 +68,64 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
-        <div class="space-y-4">
+        <form method="POST" action="{{ route('backend.logistics.stocks.store') }}" class="space-y-4">
+            @csrf
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Langkah 1 · Cari bantuan yang sudah tercatat</label>
-                <input type="text" placeholder="Cari nama bantuan, mis. mie, selimut, air, minyak..." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Catat bantuan baru di inventaris bersama</label>
             </div>
             <div class="border-t border-gray-100 pt-4">
-                <label class="block text-sm font-medium text-gray-700 mb-3">Langkah 2 · Buat catatan bantuan baru</label>
+                <label class="block text-sm font-medium text-gray-700 mb-3">Detail bantuan</label>
                 <div class="space-y-3">
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Nama Bantuan <span class="text-red-500">*</span></label>
-                        <input type="text" placeholder="mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input type="text" name="name" required maxlength="255" value="{{ old('name') }}" placeholder="mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Jenis Bantuan</label>
-                            <select class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                                <option>Bahan Makanan</option><option>Air Minum</option>
-                                <option>Obat-obatan</option><option>Pakaian</option>
-                                <option>Selimut</option><option>Lainnya</option>
-                            </select>
+                            <input type="text" name="category" maxlength="100" value="{{ old('category') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Jumlah <span class="text-red-500">*</span></label>
-                            <input type="number" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <input type="number" name="quantity" required min="0.01" step="0.01" value="{{ old('quantity') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Satuan</label>
-                            <select class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                                <option>Paket</option><option>Dus</option><option>Lembar</option><option>Unit</option>
-                            </select>
+                            <input type="text" name="unit" required maxlength="40" value="{{ old('unit') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Sumber Bantuan</label>
-                            <input type="text" value="Pemerintah Daerah" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <input type="text" name="source" maxlength="255" value="{{ old('source', 'Relawan') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Lokasi Penyimpanan</label>
-                            <input type="text" value="Gudang Logistik BPBD Kota" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <input type="text" name="storage_location" maxlength="255" value="{{ old('storage_location') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-600 mb-1">Tanggal Penerimaan <span class="text-red-500">*</span></label>
-                            <input type="date" value="{{ now()->format('Y-m-d') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <input type="date" name="received_at" required value="{{ old('received_at', now()->format('Y-m-d')) }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                         </div>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Penanggung Jawab <span class="text-red-500">*</span></label>
-                        <input type="text" value="Teuku Faisal" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input type="text" value="{{ auth()->user()->name }}" disabled class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-gray-50 text-gray-500">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Keterangan</label>
-                        <textarea rows="2" placeholder="Kondisi barang, masa kadaluarsa, dsb." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"></textarea>
+                        <textarea name="condition" rows="2" maxlength="100" placeholder="Kondisi barang, masa kadaluarsa, dsb." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none">{{ old('condition') }}</textarea>
                     </div>
                 </div>
             </div>
         </div>
         <div class="flex gap-3 mt-6">
-            <button onclick="document.getElementById('modal-catat-bantuan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl hover:bg-gray-50">Batal</button>
-            <button onclick="alert('Demo: Bantuan dicatat!');document.getElementById('modal-catat-bantuan').classList.add('hidden')" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold py-2.5 rounded-xl">+ Simpan Bantuan Baru</button>
+            <button type="button" onclick="document.getElementById('modal-catat-bantuan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl hover:bg-gray-50">Batal</button>
+            <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold py-2.5 rounded-xl">+ Simpan Bantuan Baru</button>
         </div>
+        </form>
     </div>
 </div>
 @endsection

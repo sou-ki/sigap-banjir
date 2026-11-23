@@ -10,19 +10,19 @@
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {{-- Filters --}}
-        <div class="flex items-center gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
+        <form method="GET" action="{{ route('admin.log-aktivitas') }}" class="flex items-center gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
             <div class="relative flex-1 min-w-48">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input type="text" placeholder="Cari aktivitas atau pengguna..." class="w-full text-sm border border-gray-200 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari aktivitas atau pengguna..." class="w-full text-sm border border-gray-200 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
-            <select class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option>Semua kategori</option>
-                <option>Autentikasi</option>
-                <option>Pengguna</option>
-                <option>Operasional</option>
-                <option>Logistik</option>
+            <select name="category" class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Semua kategori</option>
+                @foreach(['auth'=>'Autentikasi','user'=>'Pengguna','flood_report'=>'Laporan banjir','road_condition'=>'Kondisi jalan','evacuation_request'=>'Evakuasi','shelter'=>'Pengungsian','logistics'=>'Logistik','logistics_need'=>'Kebutuhan logistik','relief_allocation'=>'Alokasi bantuan','relief_distribution'=>'Penyaluran bantuan','volunteer'=>'Relawan','volunteer_need'=>'Kebutuhan relawan','volunteer_assignment'=>'Penugasan relawan','permission'=>'Hak akses','system_setting'=>'Pengaturan sistem','profile'=>'Profil'] as $value => $label)
+                <option value="{{ $value }}" @selected(request('category') === $value)>{{ $label }}</option>
+                @endforeach
             </select>
-        </div>
+            <button type="submit" class="text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2">Terapkan</button>
+        </form>
 
         {{-- Table --}}
         <div class="overflow-x-auto">
@@ -35,43 +35,32 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                    @php $logs = [
-                        ['24 Okt 2026, 08:12','Rizal Hakim','Admin Sistem','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 08:10','Rizal Hakim','Admin Sistem','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 08:08','Siti Rahmah','Masyarakat','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 08:06','Cut Nurmala','Petugas Penanggulangan Bencana','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 08:04','Report Telegram','Masyarakat','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 08:02','Sistem','Admin Sistem','Pengguna','Menambahkan pengguna Report Telegram'],
-                        ['24 Okt 2026, 07:02','Rizal Hakim','Admin Sistem','Autentikasi','Masuk ke sistem'],
-                        ['24 Okt 2026, 07:25','Cut Nurmala','Petugas Penanggulangan Bencana','Operasional','Memperbarui status Jl. Perdagangan menjadi Tidak Dapat Dilalui'],
-                    ];
-                    $catBadge = ['Autentikasi'=>'bg-blue-100 text-blue-700','Pengguna'=>'bg-purple-100 text-purple-700','Operasional'=>'bg-orange-100 text-orange-700','Logistik'=>'bg-green-100 text-green-700'];
+                    @forelse($logs as $log)
+                    @php
+                        $categoryLabels = ['auth'=>'Autentikasi','user'=>'Pengguna','flood_report'=>'Laporan banjir','road_condition'=>'Kondisi jalan','evacuation_request'=>'Evakuasi','shelter'=>'Pengungsian','logistics'=>'Logistik','logistics_need'=>'Kebutuhan logistik','relief_allocation'=>'Alokasi bantuan','relief_distribution'=>'Penyaluran bantuan','volunteer'=>'Relawan','volunteer_need'=>'Kebutuhan relawan','volunteer_assignment'=>'Penugasan relawan','permission'=>'Hak akses','system_setting'=>'Pengaturan sistem','profile'=>'Profil'];
+                        $category = $categoryLabels[$log->category] ?? str_replace('_', ' ', ucfirst($log->category));
+                        $catBadge = in_array($log->category, ['auth','profile'], true) ? 'bg-blue-100 text-blue-700' : (in_array($log->category, ['user','permission','system_setting'], true) ? 'bg-purple-100 text-purple-700' : (str_contains($log->category, 'logistic') || str_contains($log->category, 'relief') ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'));
                     @endphp
-                    @foreach($logs as $l)
                     <tr class="hover:bg-gray-50">
-                        <td class="px-5 py-3.5 text-gray-500 whitespace-nowrap">{{ $l[0] }}</td>
+                        <td class="px-5 py-3.5 text-gray-500 whitespace-nowrap">{{ $log->created_at?->format('d M Y, H:i') ?? '-' }}</td>
                         <td class="px-5 py-3.5">
-                            <p class="font-semibold text-gray-900">{{ $l[1] }}</p>
-                            <p class="text-xs text-gray-400">{{ $l[2] }}</p>
+                            <p class="font-semibold text-gray-900">{{ $log->user?->name ?? 'Sistem' }}</p>
+                            <p class="text-xs text-gray-400">{{ $log->user?->roleLabel() ?? 'Otomatis' }}</p>
                         </td>
                         <td class="px-5 py-3.5">
-                            <span class="text-xs font-bold px-2.5 py-1 rounded-full {{ $catBadge[$l[3]] ?? 'bg-gray-100 text-gray-600' }}">{{ $l[3] }}</span>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full {{ $catBadge }}">{{ $category }}</span>
                         </td>
-                        <td class="px-5 py-3.5 text-gray-700">{{ $l[4] }}</td>
+                        <td class="px-5 py-3.5 text-gray-700">{{ str_replace('_', ' ', ucfirst($log->action)) }}</td>
                     </tr>
-                    @endforeach
+                    @empty
+                    <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-gray-400">Belum ada aktivitas yang cocok.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
         <div class="px-5 py-3 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan 8 dari 48 entri.</span>
-            <div class="flex gap-1">
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">‹</button>
-                <button class="w-7 h-7 border border-blue-600 bg-blue-600 rounded text-xs text-white font-bold">1</button>
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">2</button>
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">3</button>
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">›</button>
-            </div>
+            <span>Menampilkan {{ $logs->firstItem() ?? 0 }}–{{ $logs->lastItem() ?? 0 }} dari {{ $logs->total() }} entri.</span>
+            {{ $logs->links() }}
         </div>
     </div>
 </div>

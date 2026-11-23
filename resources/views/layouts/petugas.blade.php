@@ -60,8 +60,12 @@
                 @foreach($op as $item)
                 @php $active = request()->routeIs($item['route']); @endphp
                 <a href="{{ route($item['route']) }}"
+                   aria-label="{{ $item['label'] }}{{ !empty($item['badge']) && $item['badge'] > 0 ? ' '.$item['badge'] : '' }}"
                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all mb-0.5
                           {{ $active ? 'bg-blue-600/25 text-white border-l-2 border-blue-400' : 'hover:text-white' }}">
+                    @if(!empty($item['badge']) && $item['badge'] > 0)
+                    <span class="sr-only">{{ $item['label'] }} {{ $item['badge'] }}</span>
+                    @endif
                     @include('layouts._petugas_icon', ['icon'=>$item['icon']])
                     <span class="truncate flex-1">{{ $item['label'] }}</span>
                     @if(!empty($item['badge']) && $item['badge'] > 0)
@@ -145,6 +149,14 @@
             </div>
         </header>
         <main class="flex-1 overflow-y-auto bg-gray-50">
+            @if(session('status'))
+            <div role="status" class="m-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">{{ session('status') }}</div>
+            @endif
+            @if($errors->any() && !request()->routeIs('petugas.peta-monitoring'))
+            <div role="alert" class="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+            </div>
+            @endif
             @yield('content')
         </main>
     </div>

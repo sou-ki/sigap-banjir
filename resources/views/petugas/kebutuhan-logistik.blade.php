@@ -13,7 +13,7 @@
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="flex gap-1 px-4 py-3 border-b border-gray-100 overflow-x-auto">
-            @foreach(['Semua 10','Menunggu Verifikasi 3','Perlu Klarifikasi 1'] as $t)
+            @foreach(['Semua '.$kebutuhan->count(),'Belum Terpenuhi '.$kebutuhan->filter(fn ($item) => $item[9] === 'Belum Terpenuhi')->count(),'Terpenuhi '.$kebutuhan->filter(fn ($item) => $item[9] === 'Terpenuhi')->count()] as $t)
             <button class="text-xs {{ $loop->first?'font-semibold bg-gray-900 text-white':'font-medium bg-gray-100 text-gray-600 hover:bg-gray-200' }} px-3 py-1.5 rounded-lg whitespace-nowrap">{{ $t }}</button>
             @endforeach
         </div>
@@ -34,16 +34,7 @@
                     <th class="text-left px-3 py-2.5 font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap" style="font-size:10px">{{ $h }}</th>@endforeach</tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                    @php $kebutuhan = [
-                        ['KBT-001','Aula Kantor Camat Banda Sakti','LPR-2610-0003','Paket Sembako','150 Paket','0','150','Mendesak','red','Belum Terpenuhi'],
-                        ['KBT-002','Aula Kantor Camat Banda Sakti','LPR-2610-0003','Air Mineral Kemasan','60 Dus','0','60','Mendesak','red','Belum Terpenuhi'],
-                        ['KBT-003','Hagu Selatan','LPR-2610-0002','Popok Bayi & Susu Formula','30 Paket','0','30','Tinggi','orange','Belum Terpenuhi'],
-                        ['KBT-004','GOR Kota Lhokseumawe','–','Selimut Dewasa','120 Lembar','0','120','Tinggi','orange','Belum Terpenuhi'],
-                        ['KBT-005','Mon Geudong','LPR-2610-0001','Paket Obat Dasar & P3K','25 Paket','25','0','Tinggi','orange','Terpenuhi'],
-                        ['KBT-006','Lancang Garam','LPR-2610-0004','Paket Kebersihan','80 Paket','0','80','Sedang','yellow','Belum Terpenuhi'],
-                        ['KBT-007','Gedung Serbaguna Muara Satu','–','Pakaian Layak Pakai','20 Dus','0','20','Sedang','yellow','Belum Terpenuhi'],
-                        ['KBT-008','SDN 1 Banda Sakti','–','Air Bersih Galon 19L','30 Unit','0','30','Rendah','gray','Belum Terpenuhi'],
-                    ];
+                    @php
                     $pc=['red'=>'bg-red-100 text-red-700','orange'=>'bg-orange-100 text-orange-700','yellow'=>'bg-yellow-100 text-yellow-700','gray'=>'bg-gray-100 text-gray-600'];
                     @endphp
                     @foreach($kebutuhan as $k)
@@ -56,11 +47,11 @@
                         <td class="px-3 py-2.5 text-gray-700">{{ $k[5] }}</td>
                         <td class="px-3 py-2.5 {{ intval($k[6])>0?'font-bold text-orange-600':'text-gray-400' }}">{{ $k[6] }}</td>
                         <td class="px-3 py-2.5"><span class="font-semibold px-2 py-0.5 rounded-full {{ $pc[$k[8]] }}">{{ ['red'=>'Mendesak','orange'=>'Tinggi','yellow'=>'Sedang','gray'=>'Rendah'][$k[8]] }}</span></td>
-                        <td class="px-3 py-2.5"><span class="font-medium px-2 py-0.5 rounded-full {{ $k[9]==='Terpenuhi'?'bg-green-100 text-green-700':'bg-orange-100 text-orange-700' }}">{{ $k[9]==='Terpenuhi'?'✓ Terpenuhi':'Belum Terpenuhi' }}</span></td>
+                        <td class="px-3 py-2.5"><span class="font-medium px-2 py-0.5 rounded-full {{ $k[9]==='Terpenuhi'?'bg-green-100 text-green-700':($k[9]==='Dibatalkan'?'bg-gray-100 text-gray-600':'bg-orange-100 text-orange-700') }}">{{ $k[9] }}</span></td>
                         <td class="px-3 py-2.5">
                             <div class="flex gap-2">
-                                <button class="text-blue-600 font-semibold hover:underline">Detail</button>
-                                <button class="text-gray-500 hover:text-gray-800">Ubah</button>
+                                <button type="button" class="detail-kebutuhan text-blue-600 font-semibold hover:underline" data-need-id="{{ $k[10] }}">Detail</button>
+                                <button type="button" class="ubah-kebutuhan text-gray-500 hover:text-gray-800" data-need-id="{{ $k[10] }}">Ubah</button>
                             </div>
                         </td>
                     </tr>
@@ -69,7 +60,7 @@
             </table>
         </div>
         <div class="px-4 py-3 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan 8 dari 10 data.</span>
+            <span>Menampilkan {{ $kebutuhan->count() }} data.</span>
             <div class="flex gap-1"><button class="w-6 h-6 border border-gray-200 rounded text-xs bg-blue-600 text-white">1</button><button class="w-6 h-6 border border-gray-200 rounded text-xs text-gray-600">2</button></div>
         </div>
     </div>
@@ -82,31 +73,145 @@
             <h3 class="text-base font-bold text-gray-900">Daftarkan Kebutuhan Logistik</h3>
             <button onclick="document.getElementById('modal-kebutuhan').classList.add('hidden')" class="text-gray-400 hover:text-gray-600"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
         </div>
+        <form method="POST" action="{{ route('backend.logistics.needs.store') }}">
+        @csrf
         <div class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Lokasi Terdampak / Pengungsian</label><input type="text" value="GOR Kota Lhokseumawe" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Referensi Kejadian Banjir</label><input type="text" placeholder="Tanpa referensi kejadian" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Lokasi Terdampak / Pengungsian</label><input name="location" type="text" required maxlength="255" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Pengungsian</label><select name="shelter_id" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="">Tidak terkait</option>@foreach($availableShelters as $shelter)<option value="{{ $shelter->id }}">{{ $shelter->name }}</option>@endforeach</select></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Referensi Kejadian Banjir</label><select name="flood_report_id" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="">Tanpa referensi</option>@foreach($availableReports as $report)<option value="{{ $report->id }}">{{ $report->report_number }}</option>@endforeach</select></div>
+            </div>
             <div class="grid grid-cols-3 gap-3">
-                <div class="col-span-2"><label class="block text-sm font-medium text-gray-700 mb-1.5">Kategori Bantuan</label><select class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"><option>Bahan Makanan</option><option>Air Minum</option><option>Obat-obatan</option></select></div>
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Barang <span class="text-red-500">*</span></label><input type="text" placeholder="Mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Kategori Bantuan</label><select name="category" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="Bahan Makanan">Bahan Makanan</option><option value="Air Minum">Air Minum</option><option value="Obat-obatan">Obat-obatan</option><option value="Pakaian">Pakaian</option><option value="Perlengkapan Bayi">Perlengkapan Bayi</option></select></div>
+                <div class="col-span-2"><label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Barang <span class="text-red-500">*</span></label><input name="item_name" type="text" required maxlength="255" placeholder="Mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Dibutuhkan <span class="text-red-500">*</span></label><input type="number" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Satuan</label><input type="text" value="Paket" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Dibutuhkan <span class="text-red-500">*</span></label><input name="quantity_required" type="number" min="0.01" step="0.01" required class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Satuan</label><input name="unit" type="text" value="Paket" required maxlength="40" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Tingkat Urgensi</label><select class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"><option>Sedang</option><option>Tinggi</option><option>Mendesak</option></select></div>
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Jiwa Terdampak</label><input type="number" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Tingkat Urgensi</label><select name="urgency" required class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="medium">Sedang</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option><option value="low">Rendah</option></select></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Jiwa Terdampak</label><input name="people_affected" type="number" min="0" max="1000000" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
             </div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Deskripsi Kebutuhan</label><textarea rows="2" placeholder="Uraian lengkap kebutuhan..." class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea></div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Tanggal Pencatatan</label><input type="date" value="2026-10-24" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
-                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Sumber Informasi</label><input type="text" value="Survei Petugas" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
-            </div>
+            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Deskripsi Kebutuhan</label><textarea name="description" rows="2" maxlength="5000" placeholder="Uraian lengkap kebutuhan..." class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea></div>
+            <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Sumber Informasi</label><input name="information_source" type="text" maxlength="255" value="Survei Petugas" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
         </div>
         <div class="flex gap-3 mt-5">
             <button onclick="document.getElementById('modal-kebutuhan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Batal</button>
-            <button onclick="alert('Demo: Kebutuhan berhasil didaftarkan!');document.getElementById('modal-kebutuhan').classList.add('hidden')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl">Simpan Kebutuhan</button>
+            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl">Simpan Kebutuhan</button>
         </div>
+        </form>
     </div>
 </div>
+
+<div id="detail-kebutuhan-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-6 max-h-screen overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-gray-900">Detail Kebutuhan Logistik</h3>
+            <button type="button" onclick="document.getElementById('detail-kebutuhan-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <div><dt class="text-xs text-gray-400">Kode</dt><dd id="detail-kode" class="font-mono font-semibold text-blue-700"></dd></div>
+            <div><dt class="text-xs text-gray-400">Status</dt><dd id="detail-status" class="font-semibold text-gray-800"></dd></div>
+            <div><dt class="text-xs text-gray-400">Lokasi</dt><dd id="detail-lokasi" class="text-gray-800"></dd></div>
+            <div><dt class="text-xs text-gray-400">Bantuan</dt><dd id="detail-bantuan" class="text-gray-800"></dd></div>
+            <div><dt class="text-xs text-gray-400">Dibutuhkan</dt><dd id="detail-dibutuhkan" class="font-semibold text-gray-800"></dd></div>
+            <div><dt class="text-xs text-gray-400">Terpenuhi</dt><dd id="detail-terpenuhi" class="font-semibold text-green-700"></dd></div>
+            <div><dt class="text-xs text-gray-400">Urgensi</dt><dd id="detail-urgensi" class="text-gray-800"></dd></div>
+            <div><dt class="text-xs text-gray-400">Jiwa terdampak</dt><dd id="detail-jiwa" class="text-gray-800"></dd></div>
+            <div class="md:col-span-2"><dt class="text-xs text-gray-400">Deskripsi</dt><dd id="detail-deskripsi" class="text-gray-700 whitespace-pre-wrap"></dd></div>
+            <div class="md:col-span-2"><dt class="text-xs text-gray-400">Sumber informasi</dt><dd id="detail-sumber" class="text-gray-700"></dd></div>
+        </dl>
+        <button type="button" onclick="document.getElementById('detail-kebutuhan-modal').classList.add('hidden')" class="mt-5 w-full border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Tutup</button>
+    </div>
+</div>
+
+<div id="ubah-kebutuhan-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-6 max-h-screen overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-gray-900">Ubah Kebutuhan Logistik</h3>
+            <button type="button" onclick="document.getElementById('ubah-kebutuhan-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <form id="ubah-kebutuhan-form" method="POST">
+            @csrf
+            @method('PATCH')
+            <div class="space-y-4">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Lokasi</label><input name="location" required maxlength="255" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Pengungsian</label><select name="shelter_id" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="">Tidak terkait</option>@foreach($availableShelters as $shelter)<option value="{{ $shelter->id }}">{{ $shelter->name }}</option>@endforeach</select></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Referensi Banjir</label><select name="flood_report_id" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="">Tanpa referensi</option>@foreach($availableReports as $report)<option value="{{ $report->id }}">{{ $report->report_number }}</option>@endforeach</select></div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Kategori</label><input name="category" maxlength="100" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                    <div class="col-span-2"><label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Barang</label><input name="item_name" required maxlength="255" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jumlah Dibutuhkan</label><input name="quantity_required" type="number" min="0.01" step="0.01" required class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Satuan</label><input name="unit" required maxlength="40" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Urgensi</label><select name="urgency" required class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm bg-white"><option value="low">Rendah</option><option value="medium">Sedang</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option></select></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Jiwa terdampak</label><input name="people_affected" type="number" min="0" max="1000000" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+                </div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Deskripsi</label><textarea name="description" rows="2" maxlength="5000" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></textarea></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Sumber informasi</label><input name="information_source" maxlength="255" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm"></div>
+            </div>
+            <div class="flex gap-3 mt-5">
+                <button type="button" onclick="document.getElementById('ubah-kebutuhan-modal').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Batal</button>
+                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+const kebutuhanRecords = @json($needRecordsJson);
+
+function getNeed(id) {
+    return kebutuhanRecords[String(id)];
+}
+
+document.querySelectorAll('.detail-kebutuhan').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const need = getNeed(button.dataset.needId);
+        if (!need) return;
+        const urgency = {urgent:'Mendesak',high:'Tinggi',medium:'Sedang',low:'Rendah'}[need.urgency] || need.urgency;
+        const status = {fulfilled:'Terpenuhi',partially_fulfilled:'Sebagian Terpenuhi',cancelled:'Dibatalkan',open:'Belum Terpenuhi'}[need.status] || need.status;
+        document.getElementById('detail-kode').textContent = need.number;
+        document.getElementById('detail-status').textContent = status;
+        document.getElementById('detail-lokasi').textContent = need.location;
+        document.getElementById('detail-bantuan').textContent = need.item + (need.category ? ' · ' + need.category : '');
+        document.getElementById('detail-dibutuhkan').textContent = need.required + ' ' + need.unit;
+        document.getElementById('detail-terpenuhi').textContent = need.allocated + ' ' + need.unit;
+        document.getElementById('detail-urgensi').textContent = urgency;
+        document.getElementById('detail-jiwa').textContent = need.people ? need.people + ' jiwa' : 'Tidak dicatat';
+        document.getElementById('detail-deskripsi').textContent = need.description || '-';
+        document.getElementById('detail-sumber').textContent = need.information_source || '-';
+        document.getElementById('detail-kebutuhan-modal').classList.remove('hidden');
+    });
+});
+
+document.querySelectorAll('.ubah-kebutuhan').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const need = getNeed(button.dataset.needId);
+        if (!need) return;
+        const form = document.getElementById('ubah-kebutuhan-form');
+        form.action = @json(url('/backend/logistics/needs')) + '/' + need.id;
+        form.elements.location.value = need.location || '';
+        form.elements.shelter_id.value = need.shelter_id || '';
+        form.elements.flood_report_id.value = need.flood_report_id || '';
+        form.elements.category.value = need.category || '';
+        form.elements.item_name.value = need.item || '';
+        form.elements.quantity_required.value = need.required;
+        form.elements.unit.value = need.unit || '';
+        form.elements.urgency.value = need.urgency || 'medium';
+        form.elements.people_affected.value = need.people || '';
+        form.elements.description.value = need.description || '';
+        form.elements.information_source.value = need.information_source || '';
+        document.getElementById('ubah-kebutuhan-modal').classList.remove('hidden');
+    });
+});
+</script>
+@endpush
 @endsection

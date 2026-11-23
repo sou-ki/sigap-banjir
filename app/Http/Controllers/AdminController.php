@@ -20,9 +20,22 @@ class AdminController extends BackendController
     ];
 
     /** Daftar pengguna */
-    public function manajemenPengguna()
+    public function manajemenPengguna(Request $request)
     {
-        $users = User::orderBy('created_at', 'desc')->get();
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'role' => ['nullable', Rule::in(array_values(self::ROLE_MAP))],
+            'is_active' => ['nullable', Rule::in(['0', '1'])],
+        ]);
+        $users = User::query()
+            ->when($validated['search'] ?? null, function ($query, string $search): void {
+                $query->where(fn ($query) => $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%"));
+            })
+            ->when($validated['role'] ?? null, fn ($query, string $role) => $query->where('role', $role))
+            ->when(isset($validated['is_active']), fn ($query) => $query->where('is_active', (bool) $validated['is_active']))
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         return view('admin.manajemen-pengguna', compact('users'));
     }

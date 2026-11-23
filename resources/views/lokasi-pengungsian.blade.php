@@ -20,54 +20,6 @@
 <div class="py-8 bg-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         @php
-        $shelters = [
-            [
-                'name'       => 'GOR Kota Lhokseumawe',
-                'address'    => 'Jl. Merdeka Barat, Kec. Banda Sakti',
-                'capacity'   => 400,
-                'occupied'   => 212,
-                'status'     => 'Aktif',
-                'status_type'=> 'aktif',
-                'facilities' => ['Air bersih', 'Dapur umum', 'Posko kesehatan'],
-            ],
-            [
-                'name'       => 'Aula Kantor Camat Banda Sakti',
-                'address'    => 'Jl. Samudera, Kec. Banda Sakti',
-                'capacity'   => 150,
-                'occupied'   => 148,
-                'status'     => 'Penuh',
-                'status_type'=> 'penuh',
-                'facilities' => ['Air bersih', 'Listrik'],
-            ],
-            [
-                'name'       => 'SDN 1 Banda Sakti',
-                'address'    => 'Jl. Pase, Kec. Banda Sakti',
-                'capacity'   => 220,
-                'occupied'   => 64,
-                'status'     => 'Aktif',
-                'status_type'=> 'aktif',
-                'facilities' => ['Air bersih', 'MCK', 'Ruang kelas'],
-            ],
-            [
-                'name'       => 'Meunasah Blang Pulo',
-                'address'    => 'Gampong Blang Pulo, Kec. Muara Satu',
-                'capacity'   => 90,
-                'occupied'   => 0,
-                'status'     => 'Siaga',
-                'status_type'=> 'siaga',
-                'facilities' => ['Air bersih'],
-            ],
-            [
-                'name'       => 'Gedung Serbaguna Muara Satu',
-                'address'    => 'Jl. Listrik, Kec. Muara Satu',
-                'capacity'   => 300,
-                'occupied'   => 97,
-                'status'     => 'Aktif',
-                'status_type'=> 'aktif',
-                'facilities' => ['Air bersih', 'Dapur umum', 'Genset'],
-            ],
-        ];
-
         $statusBadge = [
             'aktif'  => 'text-green-700 bg-green-50 border border-green-200',
             'penuh'  => 'text-red-700 bg-red-50 border border-red-200',

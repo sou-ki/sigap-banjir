@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BladeIntegrationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvacuationRequestController;
 use App\Http\Controllers\EvacuationRouteController;
@@ -19,8 +20,8 @@ use Illuminate\Support\Facades\Route;
 
 // ── Public pages ──────────────────────────────────────────────────────────────
 Route::get('/', fn () => view('home'))->name('home');
-Route::get('/peta-banjir', fn () => view('peta-banjir'))->name('peta-banjir');
-Route::get('/lokasi-pengungsian', fn () => view('lokasi-pengungsian'))->name('lokasi-pengungsian');
+Route::get('/peta-banjir', [BladeIntegrationController::class, 'publicFloodMap'])->name('peta-banjir');
+Route::get('/lokasi-pengungsian', [BladeIntegrationController::class, 'publicShelters'])->name('lokasi-pengungsian');
 Route::get('/panduan-evakuasi', fn () => view('panduan-evakuasi'))->name('panduan-evakuasi');
 Route::get('/lapor-banjir', [FloodReportController::class, 'publicCreate'])->name('lapor-banjir');
 Route::post('/lapor-banjir', [FloodReportController::class, 'store'])
@@ -54,26 +55,26 @@ Route::prefix('petugas')->name('petugas.')
     ->middleware(['auth', 'active', 'role:petugas_bpbd'])
     ->group(function () {
         // Operasional
-        Route::get('/', fn () => view('petugas.dashboard'))->name('dashboard');
+        Route::get('/', [BladeIntegrationController::class, 'staffDashboard'])->name('dashboard');
         Route::get('/peta-monitoring', [FloodReportController::class, 'monitoringMap'])->name('peta-monitoring');
         Route::post('/peta-monitoring/kejadian', [FloodReportController::class, 'storeStaffIncident'])->name('peta-monitoring.store');
         Route::get('/verifikasi-laporan', [FloodReportController::class, 'verificationQueue'])->name('verifikasi-laporan');
         Route::post('/verifikasi-laporan/{report}', [FloodReportController::class, 'verify'])->name('verifikasi-laporan.update');
         Route::get('/laporan/{report}/foto/{photo}', [FloodReportController::class, 'photo'])->name('laporan-foto');
-        Route::get('/data-kejadian', fn () => view('petugas.data-kejadian'))->name('data-kejadian');
-        Route::get('/kondisi-jalan', fn () => view('petugas.kondisi-jalan'))->name('kondisi-jalan');
-        Route::get('/rute-evakuasi', fn () => view('petugas.rute-evakuasi'))->name('rute-evakuasi');
+        Route::get('/data-kejadian', [BladeIntegrationController::class, 'incidentData'])->name('data-kejadian');
+        Route::get('/kondisi-jalan', [BladeIntegrationController::class, 'roadConditions'])->name('kondisi-jalan');
+        Route::get('/rute-evakuasi', [BladeIntegrationController::class, 'evacuationRoutes'])->name('rute-evakuasi');
         Route::get('/permintaan-evakuasi', [EvacuationRequestController::class, 'index'])->name('permintaan-evakuasi');
         Route::patch('/permintaan-evakuasi/{evacuationRequest}', [EvacuationRequestController::class, 'update'])->name('permintaan-evakuasi.update');
-        Route::get('/lokasi-pengungsian', fn () => view('petugas.lokasi-pengungsian'))->name('lokasi-pengungsian');
+        Route::get('/lokasi-pengungsian', [BladeIntegrationController::class, 'staffShelters'])->name('lokasi-pengungsian');
         // Logistik
-        Route::get('/dashboard-logistik', fn () => view('petugas.dashboard-logistik'))->name('dashboard-logistik');
-        Route::get('/stok-bantuan', fn () => view('petugas.stok-bantuan'))->name('stok-bantuan');
-        Route::get('/kebutuhan-logistik', fn () => view('petugas.kebutuhan-logistik'))->name('kebutuhan-logistik');
-        Route::get('/prioritas-kebutuhan', fn () => view('petugas.prioritas-kebutuhan'))->name('prioritas-kebutuhan');
-        Route::get('/alokasi-bantuan', fn () => view('petugas.alokasi-bantuan'))->name('alokasi-bantuan');
-        Route::get('/penyaluran-bantuan', fn () => view('petugas.penyaluran-bantuan'))->name('penyaluran-bantuan');
-        Route::get('/riwayat-logistik', fn () => view('petugas.riwayat-logistik'))->name('riwayat-logistik');
+        Route::get('/dashboard-logistik', [BladeIntegrationController::class, 'staffLogisticsDashboard'])->name('dashboard-logistik');
+        Route::get('/stok-bantuan', [BladeIntegrationController::class, 'staffStocks'])->name('stok-bantuan');
+        Route::get('/kebutuhan-logistik', [BladeIntegrationController::class, 'staffLogisticsNeeds'])->name('kebutuhan-logistik');
+        Route::get('/prioritas-kebutuhan', [BladeIntegrationController::class, 'staffPriorityNeeds'])->name('prioritas-kebutuhan');
+        Route::get('/alokasi-bantuan', [BladeIntegrationController::class, 'staffAllocations'])->name('alokasi-bantuan');
+        Route::get('/penyaluran-bantuan', [BladeIntegrationController::class, 'staffDistributions'])->name('penyaluran-bantuan');
+        Route::get('/riwayat-logistik', [BladeIntegrationController::class, 'staffLogisticsHistory'])->name('riwayat-logistik');
         // Laporan
         Route::get('/statistik', fn () => view('petugas.statistik'))->name('statistik');
         Route::get('/profil', fn () => view('petugas.profil'))->name('profil');
@@ -85,19 +86,19 @@ Route::prefix('koordinator')->name('koordinator.')
     ->group(function () {
         // Relawan
         Route::get('/', fn () => view('koordinator.dashboard'))->name('dashboard');
-        Route::get('/kebutuhan-relawan', fn () => view('koordinator.kebutuhan-relawan'))->name('kebutuhan-relawan');
-        Route::get('/data-relawan', fn () => view('koordinator.data-relawan'))->name('data-relawan');
-        Route::get('/alokasi-relawan', fn () => view('koordinator.alokasi-relawan'))->name('alokasi-relawan');
-        Route::get('/penugasan-aktif', fn () => view('koordinator.penugasan-aktif'))->name('penugasan-aktif');
-        Route::get('/riwayat-penugasan', fn () => view('koordinator.riwayat-penugasan'))->name('riwayat-penugasan');
+        Route::get('/kebutuhan-relawan', [BladeIntegrationController::class, 'coordinatorVolunteerNeeds'])->name('kebutuhan-relawan');
+        Route::get('/data-relawan', [BladeIntegrationController::class, 'coordinatorVolunteers'])->name('data-relawan');
+        Route::get('/alokasi-relawan', [BladeIntegrationController::class, 'coordinatorVolunteerAllocation'])->name('alokasi-relawan');
+        Route::get('/penugasan-aktif', [BladeIntegrationController::class, 'coordinatorAssignments'])->name('penugasan-aktif');
+        Route::get('/riwayat-penugasan', [BladeIntegrationController::class, 'coordinatorAssignmentHistory'])->name('riwayat-penugasan');
         // Logistik
-        Route::get('/dashboard-logistik', fn () => view('koordinator.dashboard-logistik'))->name('dashboard-logistik');
-        Route::get('/bantuan-dihimpun', fn () => view('koordinator.bantuan-dihimpun'))->name('bantuan-dihimpun');
-        Route::get('/kebutuhan-lapangan', fn () => view('koordinator.kebutuhan-lapangan'))->name('kebutuhan-lapangan');
+        Route::get('/dashboard-logistik', [BladeIntegrationController::class, 'coordinatorLogisticsDashboard'])->name('dashboard-logistik');
+        Route::get('/bantuan-dihimpun', [BladeIntegrationController::class, 'coordinatorCollectedAid'])->name('bantuan-dihimpun');
+        Route::get('/kebutuhan-lapangan', [BladeIntegrationController::class, 'coordinatorLogisticsNeeds'])->name('kebutuhan-lapangan');
         Route::get('/kebutuhan-berdasarkan-prioritas', fn () => view('koordinator.kebutuhan-berdasarkan-prioritas'))->name('kebutuhan-berdasarkan-prioritas');
-        Route::get('/alokasi-penyaluran', fn () => view('koordinator.alokasi-penyaluran'))->name('alokasi-penyaluran');
-        Route::get('/konfirmasi-penerimaan', fn () => view('koordinator.konfirmasi-penerimaan'))->name('konfirmasi-penerimaan');
-        Route::get('/riwayat-distribusi', fn () => view('koordinator.riwayat-distribusi'))->name('riwayat-distribusi');
+        Route::get('/alokasi-penyaluran', [BladeIntegrationController::class, 'coordinatorDistributions'])->name('alokasi-penyaluran');
+        Route::get('/konfirmasi-penerimaan', [BladeIntegrationController::class, 'coordinatorReceiptConfirmations'])->name('konfirmasi-penerimaan');
+        Route::get('/riwayat-distribusi', [BladeIntegrationController::class, 'coordinatorDistributionHistory'])->name('riwayat-distribusi');
         // Lainnya
         Route::get('/laporan-kegiatan', fn () => view('koordinator.laporan-kegiatan'))->name('laporan-kegiatan');
         Route::get('/profil', fn () => view('koordinator.profil'))->name('profil');
@@ -112,9 +113,9 @@ Route::prefix('admin')->name('admin.')
         Route::post('/manajemen-pengguna', [AdminController::class, 'tambahPengguna'])->name('manajemen-pengguna.store');
         Route::patch('/manajemen-pengguna/{user}/toggle', [AdminController::class, 'toggleStatus'])->name('manajemen-pengguna.toggle');
         Route::delete('/manajemen-pengguna/{user}', [AdminController::class, 'hapusPengguna'])->name('manajemen-pengguna.hapus');
-        Route::get('/peran-hak-akses', fn () => view('admin.peran-hak-akses'))->name('peran-hak-akses');
-        Route::get('/log-aktivitas', fn () => view('admin.log-aktivitas'))->name('log-aktivitas');
-        Route::get('/pengaturan-sistem', fn () => view('admin.pengaturan-sistem'))->name('pengaturan-sistem');
+        Route::get('/peran-hak-akses', [SystemAdminController::class, 'permissionsPage'])->name('peran-hak-akses');
+        Route::get('/log-aktivitas', [SystemAdminController::class, 'activityLogPage'])->name('log-aktivitas');
+        Route::get('/pengaturan-sistem', [SystemAdminController::class, 'settingsPage'])->name('pengaturan-sistem');
         Route::get('/profil', fn () => view('admin.profil'))->name('profil');
     });
 
@@ -191,6 +192,8 @@ Route::prefix('backend')->name('backend.')->group(function () {
                 ->middleware('permission:logistics.operations,view')->name('needs.index');
             Route::post('/needs', [LogisticsController::class, 'storeNeed'])
                 ->middleware('permission:logistics.operations,create')->name('needs.store');
+            Route::patch('/needs/{logisticsNeed}', [LogisticsController::class, 'updateNeed'])
+                ->middleware('permission:logistics.operations,update')->name('needs.update');
             Route::patch('/needs/{logisticsNeed}/review', [LogisticsController::class, 'reviewNeed'])
                 ->middleware('permission:logistics.operations,update')->name('needs.review');
             Route::get('/allocations', [LogisticsController::class, 'allocations'])

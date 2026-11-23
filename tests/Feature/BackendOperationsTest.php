@@ -82,6 +82,9 @@ class BackendOperationsTest extends TestCase
 
         $this->patchJson(route('backend.logistics.allocations.status', $allocation), ['status' => 'approved'])
             ->assertOk();
+        $this->assertSame(40.0, (float) $stock->fresh()->quantity);
+        $this->assertSame(10.0, (float) $need->fresh()->quantity_allocated);
+        $this->assertSame('fulfilled', $need->fresh()->status);
         $this->postJson(route('backend.logistics.stocks.movements.store', $stock), [
             'movement_type' => 'adjustment',
             'quantity' => -35,
@@ -107,6 +110,47 @@ class BackendOperationsTest extends TestCase
             'stock_item_id' => $stock->id,
             'movement_type' => 'dispatched',
             'quantity' => 10,
+        ]);
+    }
+
+    public function test_logistics_need_can_be_updated_and_cannot_be_below_allocated_quantity(): void
+    {
+        $officer = $this->makeUser('petugas_bpbd');
+        $need = LogisticsNeed::create([
+            'need_number' => 'KBT-UPDATE-1',
+            'location' => 'Lokasi Lama',
+            'item_name' => 'Air minum',
+            'quantity_required' => 20,
+            'quantity_allocated' => 5,
+            'unit' => 'dus',
+            'urgency' => 'medium',
+            'status' => 'partially_fulfilled',
+        ]);
+
+        $this->actingAs($officer)
+            ->patchJson(route('backend.logistics.needs.update', $need), [
+                'location' => 'Lokasi Baru',
+                'item_name' => 'Air bersih',
+                'quantity_required' => 4,
+                'urgency' => 'urgent',
+            ])
+            ->assertUnprocessable();
+
+        $this->patchJson(route('backend.logistics.needs.update', $need), [
+            'location' => 'Lokasi Baru',
+            'item_name' => 'Air bersih',
+            'quantity_required' => 25,
+            'urgency' => 'urgent',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.location', 'Lokasi Baru');
+
+        $this->assertDatabaseHas('logistics_needs', [
+            'id' => $need->id,
+            'location' => 'Lokasi Baru',
+            'item_name' => 'Air bersih',
+            'quantity_required' => 25,
+            'urgency' => 'urgent',
         ]);
     }
 

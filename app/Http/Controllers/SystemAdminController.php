@@ -17,6 +17,47 @@ class SystemAdminController extends BackendController
 {
     private const ROLES = ['admin_sistem', 'petugas_bpbd', 'koordinator_relawan', 'masyarakat'];
 
+    public function activityLogPage(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'category' => ['nullable', 'string', 'max:100'],
+        ]);
+        $logs = ActivityLog::query()
+            ->with('user:id,name,email,role')
+            ->when($validated['category'] ?? null, fn (Builder $query, string $category) => $query->where('category', $category))
+            ->when($validated['search'] ?? null, function (Builder $query, string $search): void {
+                $query->where(function (Builder $query) use ($search): void {
+                    $query->where('action', 'like', "%{$search}%")
+                        ->orWhere('category', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn (Builder $userQuery) => $userQuery->where('name', 'like', "%{$search}%"));
+                });
+            })
+            ->latest('created_at')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('admin.log-aktivitas', compact('logs'));
+    }
+
+    public function settingsPage()
+    {
+        $settings = SystemSetting::query()->pluck('value', 'key');
+
+        return view('admin.pengaturan-sistem', compact('settings'));
+    }
+
+    public function permissionsPage()
+    {
+        $permissions = Permission::query()
+            ->with(['rolePermissions' => fn ($query) => $query->orderBy('role')])
+            ->orderBy('module')
+            ->orderBy('label')
+            ->get();
+
+        return view('admin.peran-hak-akses', compact('permissions'));
+    }
+
     public function activityLogs(Request $request): JsonResponse
     {
         $validated = $request->validate([

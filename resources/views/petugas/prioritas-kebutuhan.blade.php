@@ -11,37 +11,21 @@
     <div class="space-y-2 mb-6">
         <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 flex items-center gap-2 text-xs text-blue-700">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-            Skor prioritas dihitung otomatis. Label AI berarti sistem memberikan rekomendasi otomatis — Prioritas akhir tetap ditentukan oleh petugas penanggung jawab.
+            Daftar diurutkan berdasarkan tingkat urgensi yang dilaporkan. Petugas tetap menentukan urutan alokasi akhir berdasarkan kondisi lapangan.
         </div>
         <div class="bg-yellow-50 border border-yellow-100 rounded-xl p-3 flex items-center gap-2 text-xs text-yellow-700">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/></svg>
-            2 kebutuhan belum diverifikasi sehingga belum masuk daftar prioritas.
+            Hanya kebutuhan yang belum terpenuhi ditampilkan pada halaman ini.
         </div>
     </div>
 
-    @php $groups = [
-        ['Mendesak', 'red', [
-            ['Aula Kantor Camat Banda Sakti','Paket Sembako','KBT-001','150 Paket belum terpenuhi dari 150','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak. Hampir seluruh kebutuhan belum terpenuhi.'],
-            ['Aula Kantor Camat Banda Sakti','Air Mineral Kemasan','KBT-002','60 Dus belum terpenuhi dari 60','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Mendesak','148 jiwa terdampak. Kategori Air Minum, belum ada stok dialokasikan.'],
-        ]],
-        ['Prioritas Tinggi', 'orange', [
-            ['GOR Kota Lhokseumawe','Selimut Dewasa','KBT-004','120 Lembar belum terpenuhi dari 120','0% terpenuhi','24 Okt 2026, 03:20 oleh Cut Nurmala','Tinggi','17 jiwa terdampak. Stok tersedia di gudang, perlu segera dialokasikan.'],
-            ['Hagu Selatan','Popok Bayi & Susu Formula','KBT-005','30 Paket belum terpenuhi dari 30','0% terpenuhi','24 Okt 2026, 03:20 oleh Cut Nurmala','Tinggi','Kelompok rentan anak. Stok tersedia di gudang, perlu segera dialokasikan.'],
-        ]],
-        ['Prioritas Normal', 'gray', [
-            ['Lancang Garam','Paket Kebersihan','KBT-006','80 Paket belum terpenuhi dari 80','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Sedang','80 jiwa terdampak. Stok belum tersedia.'],
-            ['Gedung Serbaguna Muara Satu','Pakaian Layak Pakai','KBT-007','20 Dus belum terpenuhi dari 20','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Sedang','Kebutuhan sekunder. Stok belum tersedia.'],
-            ['SDN 1 Banda Sakti','Air Bersih Galon 19L','KBT-008','30 Unit belum terpenuhi dari 30','0% terpenuhi','24 Okt 2026, 05:30 oleh Cut Nurmala','Rendah','30 jiwa terdampak. Dapat ditunda sementara.'],
-        ]],
-    ];
-    $colors = ['red'=>['border-red-200','bg-red-50','bg-red-100 text-red-700','text-red-700'],'orange'=>['border-orange-200','bg-orange-50','bg-orange-100 text-orange-700','text-orange-700'],'gray'=>['border-gray-200','bg-gray-50','bg-gray-100 text-gray-600','text-gray-600']];
-    @endphp
+    @php $colors = ['red'=>['border-red-200','bg-red-50','bg-red-100 text-red-700','text-red-700'],'orange'=>['border-orange-200','bg-orange-50','bg-orange-100 text-orange-700','text-orange-700'],'gray'=>['border-gray-200','bg-gray-50','bg-gray-100 text-gray-600','text-gray-600']]; @endphp
 
     @foreach($groups as $group)
     @php $c = $colors[$group[1]]; @endphp
     <div class="mb-8">
         <h3 class="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
-            {{ $group[0] }} <span class="text-xs font-medium text-gray-500">{{ count($group[2]) }}</span>
+            {{ $group[0] }} <span class="text-xs font-medium text-gray-500">{{ $group[2]->count() }}</span>
         </h3>
         <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             @foreach($group[2] as $k)

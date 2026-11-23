@@ -109,6 +109,18 @@
 
     <!-- Main Content -->
     <main>
+        @if(session('status'))
+        <div role="status" class="max-w-7xl mx-auto mt-5 px-4 sm:px-6 lg:px-8">
+            <div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">{{ session('status') }}</div>
+        </div>
+        @endif
+        @if($errors->any())
+        <div role="alert" class="max-w-7xl mx-auto mt-5 px-4 sm:px-6 lg:px-8">
+            <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+            </div>
+        </div>
+        @endif
         @yield('content')
     </main>
 

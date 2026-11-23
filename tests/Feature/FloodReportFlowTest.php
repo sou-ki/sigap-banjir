@@ -20,7 +20,8 @@ class FloodReportFlowTest extends TestCase
             ->assertSee(route('lapor-banjir.store'))
             ->assertSee('enctype="multipart/form-data"', false)
             ->assertSee('name="latitude"', false)
-            ->assertSee('name="contact_phone"', false);
+            ->assertSee('name="contact_phone"', false)
+            ->assertDontSee('minlength="20"', false);
     }
 
     public function test_community_report_is_saved_and_can_be_verified_by_a_bpbd_officer(): void
@@ -31,6 +32,7 @@ class FloodReportFlowTest extends TestCase
         $this->post(route('lapor-banjir.store'), $this->reportData([
                 'photo' => UploadedFile::fake()->image('flood.jpg'),
                 'video' => UploadedFile::fake()->create('flood.mp4', 100, 'video/mp4'),
+                'description' => 'A',
             ]))
             ->assertRedirect(route('status-warga'))
             ->assertSessionHas('submitted_reference');

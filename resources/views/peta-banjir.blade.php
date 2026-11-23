@@ -104,13 +104,6 @@
             </h3>
             <div class="space-y-3 overflow-y-auto pr-1" id="laporan-list" style="max-height:520px">
                 @php
-                $reports = [
-                    ['loc' => 'Kuta Blang', 'desc' => 'Air masuk ke SD di Kuta Blang', 'date' => '24 Okt 2026, 06.30', 'level' => 'Bahaya Sedang', 'color' => 'orange', 'verified' => true],
-                    ['loc' => 'Keude Aceh', 'desc' => 'Genangan di depan pasar Keude Aceh', 'date' => '24 Okt 2026, 06.05', 'level' => 'Bahaya Sedang', 'color' => 'orange', 'verified' => true],
-                    ['loc' => 'Mon Geudong', 'desc' => 'Jalan Perdagangan terendam setinggi paha', 'date' => '24 Okt 2026, 05.40', 'level' => 'Bahaya Tinggi', 'color' => 'red', 'verified' => true],
-                    ['loc' => 'Hagu Selatan', 'desc' => 'Air sungai meluap ke permukiman', 'date' => '24 Okt 2026, 04.55', 'level' => 'Bahaya Tinggi', 'color' => 'red', 'verified' => true],
-                    ['loc' => 'Banda Sakti', 'desc' => 'Genangan ringan di Jalan Merdeka', 'date' => '24 Okt 2026, 07.15', 'level' => 'Bahaya Rendah', 'color' => 'yellow', 'verified' => false],
-                ];
                 $dotColors = ['red' => 'bg-red-500', 'orange' => 'bg-orange-400', 'yellow' => 'bg-yellow-400'];
                 @endphp
                 @foreach($reports as $r)
@@ -161,14 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
         maxZoom: 18
     }).addTo(mapInstance);
 
-    const floodData = [
-        { lat: 5.190, lng: 97.142, title: 'Air masuk ke SD di Kuta Blang', loc: 'Kuta Blang', level: 'Bahaya Sedang', water: '30–60 cm', color: '#f97316', verified: true },
-        { lat: 5.178, lng: 97.153, title: 'Genangan di depan pasar Keude Aceh', loc: 'Keude Aceh', level: 'Bahaya Sedang', water: '30–60 cm', color: '#f97316', verified: true },
-        { lat: 5.183, lng: 97.148, title: 'Jalan Perdagangan terendam setinggi paha', loc: 'Mon Geudong', level: 'Bahaya Tinggi', water: '>100 cm', color: '#dc2626', verified: true },
-        { lat: 5.175, lng: 97.145, title: 'Air sungai meluap ke permukiman', loc: 'Hagu Selatan', level: 'Bahaya Tinggi', water: '61–100 cm', color: '#dc2626', verified: true },
-        { lat: 5.188, lng: 97.152, title: 'Genangan ringan di Jalan Merdeka', loc: 'Banda Sakti', level: 'Bahaya Rendah', water: '10–30 cm', color: '#eab308', verified: false },
-        { lat: 5.174, lng: 97.158, title: 'Banjir permukiman Pusong', loc: 'Pusong Lama', level: 'Bahaya Sedang', water: '40–70 cm', color: '#f97316', verified: true },
-    ];
+    const floodData = @json($mapFloodReports);
 
     floodData.forEach(function(p) {
         const strokeColor = p.verified ? p.color : '#9ca3af';
@@ -200,17 +186,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 className: '', iconSize: [18, 18], iconAnchor: [9, 9]
             });
             L.marker([p.lat, p.lng], { icon }).addTo(mapInstance)
-                .bindPopup('<div style="min-width:190px;font-family:sans-serif"><strong style="font-size:13px">' + p.title + '</strong><br><span style="color:#6b7280;font-size:11px">📍 ' + p.loc + '</span><br><span style="background:' + p.color + ';color:#fff;font-size:10px;padding:2px 8px;border-radius:9999px;display:inline-block;margin-top:4px">' + p.level + '</span><br><span style="font-size:11px;display:block;margin-top:4px">Tinggi air: <strong>' + p.water + '</strong></span></div>');
+                .bindPopup('<div style="min-width:190px;font-family:sans-serif"><strong style="font-size:13px">' + escapeHtml(p.title) + '</strong><br><span style="color:#6b7280;font-size:11px">📍 ' + escapeHtml(p.loc) + '</span><br><span style="background:' + p.color + ';color:#fff;font-size:10px;padding:2px 8px;border-radius:9999px;display:inline-block;margin-top:4px">' + escapeHtml(p.level) + '</span><br><span style="font-size:11px;display:block;margin-top:4px">Tinggi air: <strong>' + escapeHtml(p.water) + '</strong></span></div>');
         }
     });
 
-    const shelterData = [
-        { lat: 5.182, lng: 97.142, name: 'GOR Kota Lhokseumawe', cap: '400 orang' },
-        { lat: 5.170, lng: 97.150, name: 'SDN 1 Banda Sakti', cap: '220 orang' },
-        { lat: 5.195, lng: 97.165, name: 'Aula Kantor Camat Banda Sakti', cap: '150 orang' },
-        { lat: 5.180, lng: 97.160, name: 'Gedung Serbaguna Muara Satu', cap: '300 orang' },
-        { lat: 5.173, lng: 97.138, name: 'Meunasah Blang Pulo', cap: '90 orang' },
-    ];
+    const shelterData = @json($mapShelters);
 
     const shelterIcon = L.divIcon({
         html: '<div style="background:#1d4ed8;width:28px;height:28px;border-radius:50%;border:2px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>',
@@ -218,7 +198,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     shelterData.forEach(function(s) {
         L.marker([s.lat, s.lng], { icon: shelterIcon }).addTo(mapInstance)
-            .bindPopup('<strong>' + s.name + '</strong><br><span style="font-size:11px">Kapasitas: ' + s.cap + '</span>');
+            .bindPopup('<strong>' + escapeHtml(s.name) + '</strong><br><span style="font-size:11px">' + escapeHtml(s.cap) + '</span>');
     });
 
     // ── Legenda custom control ─────────────────────────────────────────────
@@ -267,6 +247,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     new LegendControl().addTo(mapInstance);
 });
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (character) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[character];
+    });
+}
 
 function mapZoomIn() { if (mapInstance) mapInstance.zoomIn(); }
 function mapZoomOut() { if (mapInstance) mapInstance.zoomOut(); }

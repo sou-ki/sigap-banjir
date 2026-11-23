@@ -108,7 +108,7 @@
                     </div>
                     <div>
                         <label for="description" class="block text-sm font-medium text-gray-700 mb-1">Keterangan kondisi <span class="text-red-500">*</span></label>
-                        <textarea id="description" name="description" rows="3" required minlength="20" maxlength="5000" placeholder="Jelaskan kondisi banjir, dampak terhadap warga, dan infrastruktur yang terdampak." class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y">{{ old('description') }}</textarea>
+                        <textarea id="description" name="description" rows="3" required maxlength="5000" placeholder="Jelaskan kondisi banjir, dampak terhadap warga, dan infrastruktur yang terdampak." class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y">{{ old('description') }}</textarea>
                         @error('description')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>

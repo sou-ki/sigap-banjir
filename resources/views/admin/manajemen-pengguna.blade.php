@@ -26,19 +26,25 @@
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {{-- Search + filter --}}
-        <div class="flex items-center gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
+        <form method="GET" action="{{ route('admin.manajemen-pengguna') }}" class="flex items-center gap-3 px-5 py-3 border-b border-gray-100 flex-wrap">
             <div class="relative flex-1 min-w-48">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input type="text" placeholder="Cari nama atau email..." class="w-full text-sm border border-gray-200 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama atau email..." class="w-full text-sm border border-gray-200 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
-            <select class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option>Semua peran</option>
-                <option>Masyarakat</option>
-                <option>Petugas Penanggulangan Bencana</option>
-                <option>Koordinator Relawan</option>
-                <option>Admin Sistem</option>
+            <select name="role" class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Semua peran</option>
+                <option value="masyarakat" @selected(request('role') === 'masyarakat')>Masyarakat</option>
+                <option value="petugas_bpbd" @selected(request('role') === 'petugas_bpbd')>Petugas Penanggulangan Bencana</option>
+                <option value="koordinator_relawan" @selected(request('role') === 'koordinator_relawan')>Koordinator Relawan</option>
+                <option value="admin_sistem" @selected(request('role') === 'admin_sistem')>Admin Sistem</option>
             </select>
-        </div>
+            <select name="is_active" class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Semua status</option>
+                <option value="1" @selected(request('is_active') === '1')>Aktif</option>
+                <option value="0" @selected(request('is_active') === '0')>Nonaktif</option>
+            </select>
+            <button type="submit" class="text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2">Terapkan</button>
+        </form>
 
         {{-- Table --}}
         <div class="overflow-x-auto">
@@ -76,7 +82,10 @@
                         <td class="px-5 py-3.5">
                             <div class="flex items-center gap-2">
                                 {{-- Ubah --}}
-                                <button onclick="openUbah('{{ $u->name }}','{{ $u->roleLabel() }}')"
+                                <button type="button" onclick="openUbah(this)"
+                                        data-update-url="{{ route('backend.admin.users.update', $u) }}"
+                                        data-name="{{ $u->name }}" data-email="{{ $u->email }}"
+                                        data-phone="{{ $u->phone }}" data-role="{{ $u->role }}"
                                         class="flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-blue-700">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     Ubah
@@ -211,27 +220,38 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
-        <div class="space-y-4">
+        <form id="ubah-user-form" method="POST" class="space-y-4">
+            @csrf
+            @method('PATCH')
+            <div id="ubah-user-error" class="hidden bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700" role="alert"></div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Nama Lengkap</label>
-                <input type="text" id="ubah-nama" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="text" name="name" id="ubah-nama" required maxlength="255" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
+                <input type="email" name="email" id="ubah-email" required class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Nomor Telepon</label>
+                <input type="tel" name="phone" id="ubah-telepon" maxlength="20" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Peran</label>
-                <select id="ubah-peran" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option>Masyarakat</option>
-                    <option>Petugas Penanggulangan Bencana</option>
-                    <option>Koordinator Relawan</option>
-                    <option>Admin Sistem</option>
+                <select name="role" id="ubah-peran" required class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="masyarakat">Masyarakat</option>
+                    <option value="petugas_bpbd">Petugas Penanggulangan Bencana</option>
+                    <option value="koordinator_relawan">Koordinator Relawan</option>
+                    <option value="admin_sistem">Admin Sistem</option>
                 </select>
             </div>
-        </div>
-        <div class="flex gap-3 mt-6">
-            <button onclick="document.getElementById('modal-ubah').classList.add('hidden')"
+            <div class="flex gap-3 pt-2">
+            <button type="button" onclick="document.getElementById('modal-ubah').classList.add('hidden')"
                     class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Batal</button>
-            <button onclick="alert('Demo: Perubahan disimpan!');document.getElementById('modal-ubah').classList.add('hidden')"
+            <button type="submit"
                     class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl">Simpan Perubahan</button>
-        </div>
+            </div>
+        </form>
     </div>
 </div>
 @endsection
@@ -243,11 +263,44 @@
 document.getElementById('modal-tambah').classList.remove('hidden');
 @endif
 
-function openUbah(nama, peran) {
-    document.getElementById('ubah-nama').value = nama;
-    document.getElementById('ubah-peran').value = peran;
+function openUbah(button) {
+    const form = document.getElementById('ubah-user-form');
+    form.action = button.dataset.updateUrl;
+    document.getElementById('ubah-nama').value = button.dataset.name;
+    document.getElementById('ubah-email').value = button.dataset.email;
+    document.getElementById('ubah-telepon').value = button.dataset.phone || '';
+    document.getElementById('ubah-peran').value = button.dataset.role;
+    const error = document.getElementById('ubah-user-error');
+    error.textContent = '';
+    error.classList.add('hidden');
     document.getElementById('modal-ubah').classList.remove('hidden');
 }
+
+document.getElementById('ubah-user-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const errorBox = document.getElementById('ubah-user-error');
+    try {
+        const response = await fetch(this.action, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': this.querySelector('input[name="_token"]').value
+            },
+            body: new FormData(this)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const messages = result.errors ? Object.values(result.errors).flat() : [result.message || 'Perubahan tidak dapat disimpan.'];
+            errorBox.textContent = messages.join(' ');
+            errorBox.classList.remove('hidden');
+            return;
+        }
+        window.location.reload();
+    } catch (error) {
+        errorBox.textContent = error instanceof Error ? error.message : 'Terjadi kesalahan jaringan saat menyimpan perubahan.';
+        errorBox.classList.remove('hidden');
+    }
+});
 
 function toggleModalPassword() {
     const f = document.getElementById('modal-password');

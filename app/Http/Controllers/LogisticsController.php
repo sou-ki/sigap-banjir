@@ -213,6 +213,54 @@ class LogisticsController extends BackendController
         return $this->respond($request, $need, 'Kebutuhan logistik berhasil dicatat.', 201);
     }
 
+    public function updateNeed(Request $request, LogisticsNeed $logisticsNeed)
+    {
+        $validated = $request->validate([
+            'location' => ['sometimes', 'required', 'string', 'max:255'],
+            'flood_report_id' => ['sometimes', 'nullable', 'integer', 'exists:flood_reports,id'],
+            'shelter_id' => ['sometimes', 'nullable', 'integer', 'exists:shelters,id'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'item_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'quantity_required' => ['sometimes', 'required', 'numeric', 'gt:0', 'max:9999999999'],
+            'unit' => ['sometimes', 'required', 'string', 'max:40'],
+            'urgency' => ['sometimes', 'required', Rule::in(['low', 'medium', 'high', 'urgent'])],
+            'people_affected' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'information_source' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $need = DB::transaction(function () use ($request, $logisticsNeed, $validated): LogisticsNeed {
+            $need = LogisticsNeed::query()->lockForUpdate()->findOrFail($logisticsNeed->id);
+            $quantityRequired = (float) ($validated['quantity_required'] ?? $need->quantity_required);
+            $approvedAllocated = (float) $need->allocations()
+                ->whereIn('status', ['approved', 'dispatched', 'received'])
+                ->sum('quantity');
+            $protectedAllocated = max((float) $need->quantity_allocated, $approvedAllocated);
+
+            if ($quantityRequired < $protectedAllocated) {
+                throw ValidationException::withMessages([
+                    'quantity_required' => 'Jumlah dibutuhkan tidak boleh kurang dari '.$protectedAllocated.' yang sudah dialokasikan.',
+                ]);
+            }
+
+            $need->update($validated);
+            $allocated = (float) $need->allocations()
+                ->whereIn('status', ['approved', 'dispatched', 'received'])
+                ->sum('quantity');
+            $need->update([
+                'quantity_allocated' => $allocated,
+                'status' => $allocated >= (float) $need->quantity_required
+                    ? 'fulfilled'
+                    : ($allocated > 0 ? 'partially_fulfilled' : 'open'),
+            ]);
+            $this->activityLogger->log($request, 'logistics_need', 'updated', $need);
+
+            return $need->fresh();
+        });
+
+        return $this->respond($request, $need, 'Kebutuhan logistik berhasil diperbarui.');
+    }
+
     public function reviewNeed(Request $request, LogisticsNeed $logisticsNeed)
     {
         $validated = $request->validate([
@@ -314,6 +362,20 @@ class LogisticsController extends BackendController
                 $allocation->notes = $validated['notes'];
             }
             $allocation->save();
+
+            if ($allocation->logistics_need_id) {
+                $need = LogisticsNeed::query()->lockForUpdate()->findOrFail($allocation->logistics_need_id);
+                $allocated = (float) ReliefAllocation::query()
+                    ->where('logistics_need_id', $need->id)
+                    ->whereIn('status', ['approved', 'dispatched', 'received'])
+                    ->sum('quantity');
+                $need->update([
+                    'quantity_allocated' => $allocated,
+                    'status' => $allocated >= (float) $need->quantity_required
+                        ? 'fulfilled'
+                        : ($allocated > 0 ? 'partially_fulfilled' : 'open'),
+                ]);
+            }
             $this->activityLogger->log($request, 'relief_allocation', $validated['status'], $allocation);
 
             return $allocation->fresh()->load(['stockItem', 'logisticsNeed', 'shelter']);
@@ -339,7 +401,7 @@ class LogisticsController extends BackendController
             $need = $allocation->logistics_need_id
                 ? LogisticsNeed::query()->lockForUpdate()->findOrFail($allocation->logistics_need_id)
                 : null;
-            if ($need && ! in_array($need->status, ['open', 'partially_fulfilled'], true)) {
+            if ($need && ! in_array($need->status, ['open', 'partially_fulfilled', 'fulfilled'], true)) {
                 throw ValidationException::withMessages(['logistics_need_id' => 'Kebutuhan ini tidak lagi menerima alokasi.']);
             }
 
@@ -353,14 +415,6 @@ class LogisticsController extends BackendController
                 'performed_by' => $request->user()->id,
                 'notes' => $validated['notes'] ?? 'Stok dikirim berdasarkan alokasi.',
             ]);
-            if ($need) {
-                $allocated = (float) $need->quantity_allocated + (float) $allocation->quantity;
-                $need->update([
-                    'quantity_allocated' => $allocated,
-                    'status' => $allocated >= (float) $need->quantity_required ? 'fulfilled' : 'partially_fulfilled',
-                ]);
-            }
-
             $distribution = ReliefDistribution::create([
                 'distribution_number' => 'TEMP-'.Str::uuid(),
                 'relief_allocation_id' => $allocation->id,

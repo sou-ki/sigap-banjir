@@ -22,45 +22,62 @@
     </div>
 
     {{-- Pengajuan koordinator --}}
-    <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-start justify-between mb-5">
+    <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-5">
         <div class="flex items-start gap-3">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
             <div>
-                <p class="text-sm font-semibold text-blue-800">Pengajuan Alokasi Koordinator (1)</p>
-                <p class="text-xs text-blue-600">Menunggu persetujuan petugas. Stok baru diubah-dikurangi setelah disetujui.</p>
+                <p class="text-sm font-semibold text-blue-800">Pengajuan Alokasi Menunggu Persetujuan ({{ $allocations->where('status', 'requested')->count() }})</p>
+                <p class="text-xs text-blue-600">Persetujuan mengisi kebutuhan/prioritas. Stok fisik baru berkurang setelah pengiriman dicatat.</p>
             </div>
         </div>
-        <div class="flex-shrink-0 ml-4 bg-white border border-blue-200 rounded-xl p-3 text-xs flex items-center justify-between gap-4">
-            <span class="text-blue-700">🏕️ 60 Lembar Selimut Dewasa → GOR Kota Lhokseumawe<br><span class="text-gray-400">ALK-0014 · diajukan Tsiku Ridae · 24 Okt 2026, 07:30 · Tim Logistik Relawan B</span></span>
-            <div class="flex gap-2">
-                <button onclick="alert('Demo: Disetujui!')" class="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Setujui</button>
-                <button onclick="alert('Demo: Ditolak!')" class="border border-red-200 text-red-600 text-xs font-semibold px-3 py-1.5 rounded-lg">Tolak</button>
+        <div class="mt-3 space-y-2">
+            @forelse($allocations->where('status', 'requested') as $allocation)
+            <div class="bg-white border border-blue-200 rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-3">
+                <span class="text-blue-700">{{ $allocation->quantity }} {{ $allocation->stockItem?->unit }} {{ $allocation->stockItem?->name }} → {{ $allocation->shelter?->name ?? $allocation->logisticsNeed?->location }}<br><span class="text-gray-400">{{ $allocation->allocation_number }} · {{ $allocation->allocator?->name ?? 'Petugas' }}</span></span>
+                <div class="flex gap-2">
+                    @foreach(['approved'=>'Setujui','rejected'=>'Tolak'] as $status => $label)
+                    <form method="POST" action="{{ route('backend.logistics.allocations.status', $allocation) }}">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="status" value="{{ $status }}">
+                        <button class="{{ $status==='approved'?'bg-blue-600 text-white':'border border-red-200 text-red-600' }} text-xs font-bold px-3 py-1.5 rounded-lg">{{ $label }}</button>
+                    </form>
+                    @endforeach
+                </div>
             </div>
+            @empty
+            <p class="text-xs text-blue-700 mt-2">Tidak ada pengajuan yang menunggu persetujuan.</p>
+            @endforelse
         </div>
     </div>
 
     <div class="flex gap-4">
         {{-- Kebutuhan list --}}
         <div class="w-80 flex-shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-gray-100"><p class="text-sm font-bold text-gray-900">Kebutuhan</p><p class="text-xs text-gray-400">Tanm pilih dari satu kebutuhan</p></div>
+            <div class="px-4 py-3 border-b border-gray-100"><p class="text-sm font-bold text-gray-900">Kebutuhan</p>            <p class="text-xs text-gray-400">Pilih kebutuhan aktif untuk alokasi</p></div>
             <div class="overflow-y-auto" style="max-height:400px">
-                @foreach([['Aula Kantor Camat Banda Sakti','LPR-2610-0003 · KBT-001','Paket Sembako – sisa 150 Paket','Mendesak','red'],['Aula Kantor Camat Banda Sakti','LPR-2610-0003 · KBT-002','Air Mineral Kemasan – sisa 20 Dus','Mendesak','red'],['Hagu Selatan','LPR-2610-0002 · KBT-003','Popok Bayi & Susu Formula – sisa 10 Paket','Tinggi','orange'],['GOR Kota Lhokseumawe','Tanpa referensi kejadian · KBT-004','Selimut Dewasa – sisa 120 Lembar','Tinggi','orange'],['Lancang Garam','LPR-2610-0004 · KBT-006','Paket Kebersihan – sisa 80 Paket','Sedang','yellow'],['Gedung Serbaguna Muara Satu','KBT-007','Pakaian Layak Pakai – sisa 20 Dus','Sedang','yellow']] as $k)
+            @forelse($needs as $k)
                 <div class="px-4 py-3 border-b border-gray-50 hover:bg-blue-50 cursor-pointer flex items-start gap-2">
-                    <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 {{ ['red'=>'bg-red-500','orange'=>'bg-orange-400','yellow'=>'bg-yellow-400'][$k[4]] }}"></span>
-                    <div><p class="text-xs font-semibold text-gray-900">{{ $k[0] }}</p><p class="text-xs text-gray-400">{{ $k[1] }}</p><p class="text-xs text-gray-600 mt-0.5">{{ $k[2] }}</p></div>
+                <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 {{ in_array($k->urgency,['urgent','high'],true)?'bg-red-500':($k->urgency==='medium'?'bg-orange-400':'bg-yellow-400') }}"></span>
+                <div><p class="text-xs font-semibold text-gray-900">{{ $k->location }}</p><p class="text-xs text-gray-400">{{ $k->need_number }}</p><p class="text-xs text-gray-600 mt-0.5">{{ $k->item_name }} — sisa {{ max(0, $k->quantity_required - $k->quantity_allocated) }} {{ $k->unit }}</p></div>
                 </div>
-                @endforeach
+            @empty
+            <p class="px-4 py-6 text-xs text-gray-500">Belum ada kebutuhan yang terbuka.</p>
+            @endforelse
             </div>
         </div>
 
         {{-- Center: Bantuan tersedia --}}
         <div class="flex-1 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <div class="px-4 py-3 border-b border-gray-100"><p class="text-sm font-bold text-gray-900">Bantuan Tersedia</p><p class="text-xs text-gray-400">Pilih kebutuhan terlebih dahulu.</p></div>
-            <div class="flex flex-col items-center justify-center py-16">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 text-gray-200 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                <p class="text-sm font-semibold text-gray-600">Belum ada kebutuhan dipilih</p>
-                <p class="text-xs text-gray-400 mt-1">Pilih kebutuhan dari panel kiri</p>
-            </div>
+            <form method="POST" action="{{ route('backend.logistics.allocations.store') }}" class="p-4 space-y-4">
+                @csrf
+                <div><label class="block text-xs font-semibold text-gray-700 mb-1">Kebutuhan</label><select name="logistics_need_id" required class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">@foreach($needs as $need)<option value="{{ $need->id }}">{{ $need->need_number }} · {{ $need->item_name }} · {{ $need->location }}</option>@endforeach</select></div>
+                <div><label class="block text-xs font-semibold text-gray-700 mb-1">Stok bantuan</label><select name="stock_item_id" required class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">@foreach($stocks as $stock)<option value="{{ $stock->id }}">{{ $stock->item_code }} · {{ $stock->name }} (tersedia {{ max(0, $stock->quantity - ($stock->reserved_quantity ?? 0)) }} {{ $stock->unit }})</option>@endforeach</select></div>
+                <div><label class="block text-xs font-semibold text-gray-700 mb-1">Jumlah</label><input name="quantity" type="number" min="0.01" step="0.01" required class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-xs font-semibold text-gray-700 mb-1">Catatan</label><textarea name="notes" maxlength="2000" rows="2" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"></textarea></div>
+                <button type="submit" {{ $needs->isEmpty() || $stocks->isEmpty() ? 'disabled' : '' }} class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold py-2.5 rounded-lg">Ajukan Alokasi</button>
+            </form>
         </div>
 
         {{-- Right: Ringkasan --}}
@@ -73,9 +90,24 @@
                     <table class="w-full text-xs">
                         <thead><tr>@foreach(['Kode','Tujuan','Barang','Diajukan','Tim','Status'] as $h)<th class="text-left text-gray-400 pb-1" style="font-size:10px">{{ $h }}</th>@endforeach</tr></thead>
                         <tbody class="divide-y divide-gray-50">
-                            @foreach([['ALK-001','Aula Kantor Camat Banda Sakti','40 Dus Air Mineral Kemasan 600 ml','Cut Nurmala · Petugas BPBD','Tim Logistik Relawan A','Diterima'],['ALK-002','Hagu Selatan','20 Paket Popok Bayi & Susu Formula','Cut Nurmala · Petugas BPBD','Tim Logistik Relawan B','Diterima'],['ALK-003','Mon Geudong','25 Paket Paket Obat Dasar & P3K','Cut Nurmala · Petugas BPBD','Tim Logistik Relawan A','Diterima'],['ALK-004','GOR Kota Lhokseumawe','40 1 Lembar Selimut Dewasa','Tsiku Telse · Koordinator Relawan','Tim Logistik Relawan B','Menunggu Persetujuan']] as $a)
-                            <tr class="hover:bg-gray-50"><td class="py-1.5 font-mono text-blue-700">{{ $a[0] }}</td><td class="py-1.5 text-gray-700 max-w-12 truncate">{{ $a[1] }}</td><td class="py-1.5 text-gray-600 max-w-16 truncate">{{ $a[2] }}</td><td class="py-1.5 text-gray-400 max-w-12 truncate">{{ $a[3] }}</td><td class="py-1.5 text-gray-400 max-w-12 truncate">{{ $a[4] }}</td><td class="py-1.5"><span class="font-medium px-1 py-0.5 rounded {{ $a[5]==='Diterima'?'text-green-700':'text-orange-700' }}">{{ $a[5]==='Diterima'?'✓':'' }} {{ $a[5] }}</span></td></tr>
-                            @endforeach
+                            @forelse($allocations as $a)
+                            @php
+                                $statusLabel = ['requested'=>'Menunggu','approved'=>'Disetujui','rejected'=>'Ditolak','dispatched'=>'Dikirim','received'=>'Diterima','cancelled'=>'Dibatalkan'][$a->status] ?? $a->status;
+                            @endphp
+                            <tr class="hover:bg-gray-50">
+                                <td class="py-1.5 font-mono text-blue-700">{{ $a->allocation_number }}</td>
+                                <td class="py-1.5 text-gray-700 max-w-12 truncate">{{ $a->shelter?->name ?? $a->logisticsNeed?->location ?? '-' }}</td>
+                                <td class="py-1.5 text-gray-600 max-w-16 truncate">{{ $a->quantity }} {{ $a->stockItem?->unit }} {{ $a->stockItem?->name }}</td>
+                                <td class="py-1.5 text-gray-400 max-w-12 truncate">{{ $a->allocator?->name ?? '-' }}</td>
+                                <td class="py-1.5 text-gray-400 max-w-12 truncate">—</td>
+                                <td class="py-1.5"><span class="font-medium px-1 py-0.5 rounded {{ $a->status==='received'?'text-green-700':'text-orange-700' }}">{{ $statusLabel }}</span></td>
+                            </tr>
+                            @if($a->status === 'approved')
+                            <tr><td colspan="6" class="pb-2"><form method="POST" action="{{ route('backend.logistics.allocations.dispatch', $a) }}" class="flex gap-2">@csrf<input name="responsible_team" placeholder="Tim penyalur" class="border rounded px-2 py-1 text-xs"><input name="notes" placeholder="Catatan" class="border rounded px-2 py-1 text-xs"><button class="text-xs font-bold text-blue-700">Catat Pengiriman</button></form></td></tr>
+                            @endif
+                            @empty
+                            <tr><td colspan="6" class="py-4 text-center text-xs text-gray-500">Belum ada alokasi.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>

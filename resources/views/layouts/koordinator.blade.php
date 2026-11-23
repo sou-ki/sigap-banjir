@@ -152,6 +152,14 @@
             </div>
         </header>
         <main class="flex-1 overflow-y-auto bg-gray-50">
+            @if(session('status'))
+            <div role="status" class="m-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">{{ session('status') }}</div>
+            @endif
+            @if($errors->any())
+            <div role="alert" class="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+            </div>
+            @endif
             @yield('content')
         </main>
     </div>

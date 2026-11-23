@@ -22,15 +22,19 @@
 
     {{-- Tabs --}}
     <div class="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
-        @foreach(['Semua 10','Laporan Saya 0','Menunggu 1','Prioritas Tinggi 2','Terverifikasi 8'] as $t)
-        <button class="text-xs font-medium px-3 py-1.5 rounded-lg {{ $loop->first ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">{{ $t }}</button>
-        @endforeach
+        <a href="{{ route('koordinator.kebutuhan-lapangan') }}" class="text-xs font-medium px-3 py-1.5 rounded-lg {{ request('status') ? 'text-gray-500 hover:text-gray-700' : 'bg-white text-gray-900 shadow-sm' }}">Semua ({{ $needs->count() }})</a>
+        <a href="{{ route('koordinator.kebutuhan-lapangan', ['status' => 'open']) }}" class="text-xs font-medium px-3 py-1.5 rounded-lg {{ request('status') === 'open' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">Menunggu</a>
+        <a href="{{ route('koordinator.kebutuhan-lapangan', ['urgency' => 'high']) }}" class="text-xs font-medium px-3 py-1.5 rounded-lg {{ request('urgency') === 'high' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">Prioritas Tinggi</a>
+        <a href="{{ route('koordinator.kebutuhan-lapangan', ['status' => 'partially_fulfilled']) }}" class="text-xs font-medium px-3 py-1.5 rounded-lg {{ request('status') === 'partially_fulfilled' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">Sebagian Terpenuhi</a>
     </div>
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        <div class="px-4 py-2.5 border-b border-gray-100">
-            <input type="text" placeholder="Cari lokasi, barang, atau kode..." class="text-sm border border-gray-200 rounded-lg px-3 py-2 w-72 focus:outline-none focus:ring-2 focus:ring-teal-500">
-        </div>
+        <form method="GET" action="{{ route('koordinator.kebutuhan-lapangan') }}" class="px-4 py-2.5 border-b border-gray-100 flex gap-2">
+            @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
+            @if(request('urgency'))<input type="hidden" name="urgency" value="{{ request('urgency') }}">@endif
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari lokasi, barang, atau kode..." class="text-sm border border-gray-200 rounded-lg px-3 py-2 w-72 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <button type="submit" class="text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg px-4 py-2">Cari</button>
+        </form>
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100">
@@ -41,48 +45,33 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                    @php $rows = [
-                        ['KBT-001','Aula Kantor Camat Banda Sakti','Paket Sembako · 15 Paket','Mendesak','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-002','Aula Kantor Camat Banda Sakti','Air Mineral Kemasan · 40 Dus','Mendesak','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-003','Hagu Selatan','Popok Bayi & Susu Formula · 30 Paket','Tinggi','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-004','GOR Kota Lhokseumawe','Selimut Dewasa · 100 Lembar','Tinggi','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-005','Mon Geudong','Paket Obat Dasar & P3K · 25 Paket','Tinggi','Terverifikasi','Terpenuhi','Cut Nurmala · Petugas BPBD','—'],
-                        ['KBT-006','Lancang Garam','Paket Kebersihan · 60 Paket','Sedang','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-007','Gedung Serbaguna Muara Satu','Pakaian Layak Pakai · 20 Dus','Sedang','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                        ['KBT-008','SDN I Banda Sakti','Air Bersih Galon 19L · 10 Dus','Rendah','Terverifikasi','Belum Terpenuhi','Cut Nurmala · Petugas BPBD','24 Okt 2026, 05:30'],
-                    ]; @endphp
-                    @foreach($rows as $r)
+                    @forelse($needs as $need)
                     @php
                         $urgBg=['Mendesak'=>'bg-red-100 text-red-700','Tinggi'=>'bg-orange-100 text-orange-700','Sedang'=>'bg-yellow-100 text-yellow-700','Rendah'=>'bg-gray-100 text-gray-500'];
-                        $pemBg=['Terpenuhi'=>'bg-teal-100 text-teal-700','Belum Terpenuhi'=>'bg-gray-100 text-gray-500'];
+                        $urgencyLabel = ['urgent'=>'Mendesak','high'=>'Tinggi','medium'=>'Sedang','low'=>'Rendah'][$need->urgency] ?? $need->urgency;
+                        $fulfillmentLabel = ['fulfilled'=>'Terpenuhi','partially_fulfilled'=>'Sebagian Terpenuhi','cancelled'=>'Dibatalkan'][$need->status] ?? 'Belum Terpenuhi';
+                        $pemBg=['Terpenuhi'=>'bg-teal-100 text-teal-700','Sebagian Terpenuhi'=>'bg-yellow-100 text-yellow-700','Belum Terpenuhi'=>'bg-gray-100 text-gray-500','Dibatalkan'=>'bg-red-100 text-red-700'];
                     @endphp
                     <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-xs font-mono text-gray-500">{{ $r[0] }}</td>
-                        <td class="px-4 py-3 text-xs font-semibold text-gray-900">{{ $r[1] }}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ $r[2] }}</td>
-                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $urgBg[$r[3]] ?? 'bg-gray-100 text-gray-500' }}">{{ $r[3] }}</span></td>
-                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-700">{{ $r[4] }}</span></td>
-                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $pemBg[$r[5]] ?? 'bg-gray-100 text-gray-500' }}">{{ $r[5] }}</span></td>
-                        <td class="px-4 py-3 text-xs text-gray-400">{{ $r[7] }}</td>
+                        <td class="px-4 py-3 text-xs font-mono text-gray-500">{{ $need->need_number }}</td>
+                        <td class="px-4 py-3 text-xs font-semibold text-gray-900">{{ $need->location }}</td>
+                        <td class="px-4 py-3 text-xs text-gray-600">{{ $need->item_name }} · {{ $need->quantity_required }} {{ $need->unit }}</td>
+                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $urgBg[$urgencyLabel] ?? 'bg-gray-100 text-gray-500' }}">{{ $urgencyLabel }}</span></td>
+                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $need->status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-teal-100 text-teal-700' }}">{{ $need->status === 'cancelled' ? 'Dibatalkan' : 'Aktif' }}</span></td>
+                        <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $pemBg[$fulfillmentLabel] }}">{{ $fulfillmentLabel }} ({{ $need->quantity_allocated }}/{{ $need->quantity_required }} {{ $need->unit }})</span></td>
+                        <td class="px-4 py-3 text-xs text-gray-400">{{ $need->reported_at?->format('d M Y, H:i') ?? '-' }}</td>
                         <td class="px-4 py-3">
-                            <div class="flex items-center gap-2">
-                                <button class="text-xs text-teal-600 font-semibold hover:underline">Detail</button>
-                                <button class="text-xs text-gray-600 font-semibold hover:underline">Perbarui</button>
-                            </div>
+                            <span class="text-xs text-gray-500">{{ $need->reporter?->name ?? 'Petugas' }}</span>
                         </td>
                     </tr>
-                    @endforeach
+                    @empty
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-sm text-gray-400">Belum ada data kebutuhan logistik.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
         <div class="px-4 py-2.5 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan 1–8 dari 8 data</span>
-            <div class="flex gap-1">
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">‹</button>
-                <button class="w-7 h-7 border border-teal-600 bg-teal-600 rounded text-xs text-white font-bold">1</button>
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">2</button>
-                <button class="w-7 h-7 border border-gray-200 rounded text-xs text-gray-500 hover:bg-gray-100">›</button>
-            </div>
+            <span>Menampilkan {{ $needs->count() }} kebutuhan</span>
         </div>
     </div>
 </div>
@@ -96,71 +85,60 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
-        <div class="space-y-4">
+        <form method="POST" action="{{ route('backend.logistics.needs.store') }}" class="space-y-4">
+            @csrf
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Lokasi Kejadian</label>
-                <input type="text" value="GOR Kota Lhokseumawe" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Referensi Kejadian Banjir</label>
-                <input type="text" placeholder="Tanpa referensi kejadian" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <input type="text" name="location" required maxlength="255" value="{{ old('location') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Jenis Kebutuhan</label>
-                    <select class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                        <option>Bahan Makanan</option><option>Air Minum</option>
-                        <option>Obat-obatan</option><option>Pakaian</option><option>Lainnya</option>
-                    </select>
+                    <input type="text" name="category" maxlength="100" value="{{ old('category') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Nama Barang <span class="text-red-500">*</span></label>
-                    <input type="text" placeholder="mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input type="text" name="item_name" required maxlength="255" value="{{ old('item_name') }}" placeholder="mis. Selimut Dewasa" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Jumlah Dibutuhkan <span class="text-red-500">*</span></label>
-                    <input type="number" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input type="number" name="quantity_required" required min="0.01" step="0.01" value="{{ old('quantity_required') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Satuan</label>
-                    <select class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                        <option>Paket</option><option>Dus</option><option>Lembar</option><option>Unit</option>
-                    </select>
+                    <input type="text" name="unit" required maxlength="40" value="{{ old('unit') }}" placeholder="Paket, dus, unit..." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Tingkat Urgensi</label>
-                    <select class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                        <option>Sedang</option><option>Rendah</option><option>Tinggi</option><option>Mendesak</option>
+                    <select name="urgency" required class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="medium">Sedang</option><option value="low">Rendah</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option>
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Jumlah Jiwa Terdampak</label>
-                    <input type="number" placeholder="Masukkan angka approximate" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input type="number" name="people_affected" min="0" value="{{ old('people_affected') }}" placeholder="Masukkan angka approximate" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Kondisi Lapangan</label>
-                <textarea rows="2" placeholder="Kondisi sumber, akses, kelompok rentan, dsb." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"></textarea>
+                <textarea name="description" rows="2" maxlength="5000" placeholder="Kondisi sumber, akses, kelompok rentan, dsb." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none">{{ old('description') }}</textarea>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Tanggal Laporan</label>
-                    <input type="date" value="{{ now()->format('Y-m-d') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Nama Pelapor <span class="text-red-500">*</span></label>
-                    <input type="text" value="Teuku Faisal" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input type="text" name="information_source" maxlength="255" placeholder="Sumber informasi (opsional)" value="{{ old('information_source') }}" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 </div>
             </div>
         </div>
         <div class="flex gap-3 mt-6">
-            <button onclick="document.getElementById('modal-laporkan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl hover:bg-gray-50">Batal</button>
-            <button onclick="alert('Demo: Kebutuhan dilaporkan!');document.getElementById('modal-laporkan').classList.add('hidden')" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold py-2.5 rounded-xl">Kirim Laporan Kebutuhan</button>
+            <button type="button" onclick="document.getElementById('modal-laporkan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl hover:bg-gray-50">Batal</button>
+            <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold py-2.5 rounded-xl">Kirim Laporan Kebutuhan</button>
         </div>
+        </form>
     </div>
 </div>
 @endsection
