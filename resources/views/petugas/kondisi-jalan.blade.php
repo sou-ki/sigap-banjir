@@ -34,7 +34,7 @@
         <div class="flex-1 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <div class="absolute top-3 left-3 z-20 inline-flex items-center gap-1 bg-yellow-50 border border-yellow-200 text-yellow-700 text-xs font-medium px-2.5 py-1 rounded-lg relative">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/></svg>
-                PROTOTIPE · Peta simulasi Kota Lhokseumawe
+                Peta jalan Kota Lhokseumawe
             </div>
             <div id="jalan-map"></div>
 
@@ -129,6 +129,7 @@
                 <div id="tambah-jalan-map" class="h-72 rounded-xl border border-gray-200"></div>
                 <input type="hidden" id="tambah-jalan-coordinates">
                 <p id="jalan-point-count" class="text-xs text-gray-400 mt-2">Belum ada titik jalur.</p>
+                <button type="button" onclick="resetTambahJalan()" class="mt-2 text-xs font-semibold text-blue-600 hover:underline">Ulang pilih titik</button>
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Catatan</label>
@@ -149,6 +150,8 @@
 let tambahJalanMap = null;
 let tambahJalanPoints = [];
 let tambahJalanPolyline = null;
+let tambahJalanRoutePoints = [];
+let tambahJalanMarkers = [];
 
 function openTambahJalan() {
     document.getElementById('tambah-jalan-modal').classList.remove('hidden');
@@ -166,10 +169,28 @@ function openTambahJalan() {
             tambahJalanMap.on('click', function (event) {
                 tambahJalanPoints.push([Number(event.latlng.lat.toFixed(7)), Number(event.latlng.lng.toFixed(7))]);
                 if (tambahJalanPolyline) tambahJalanMap.removeLayer(tambahJalanPolyline);
-                tambahJalanPolyline = L.polyline(tambahJalanPoints,{color:'#2563eb',weight:5}).addTo(tambahJalanMap);
-                L.circleMarker(event.latlng,{radius:5,fillColor:'#2563eb',color:'#fff',weight:1,fillOpacity:1}).addTo(tambahJalanMap);
-                document.getElementById('jalan-point-count').textContent = tambahJalanPoints.length + ' titik jalur dipilih.';
-                document.getElementById('simpan-jalan-button').disabled = tambahJalanPoints.length < 2;
+                tambahJalanMarkers.push(L.circleMarker(event.latlng,{radius:5,fillColor:'#2563eb',color:'#fff',weight:1,fillOpacity:1}).addTo(tambahJalanMap));
+                if (tambahJalanPoints.length >= 2) {
+                    const coordinates=tambahJalanPoints.map(point=>point[1]+','+point[0]).join(';');
+                    document.getElementById('jalan-point-count').textContent='Mengikuti ruas jalan pada peta...';
+                    document.getElementById('simpan-jalan-button').disabled=true;
+                    fetch('https://router.project-osrm.org/route/v1/driving/'+coordinates+'?alternatives=false&steps=false&geometries=geojson&overview=full')
+                        .then(function(response){ if(!response.ok) throw new Error('Layanan peta tidak tersedia'); return response.json(); })
+                        .then(function(data){
+                            if(data.code!=='Ok'||!data.routes?.length) throw new Error('Jalur jalan tidak ditemukan');
+                            tambahJalanRoutePoints=data.routes[0].geometry.coordinates.map(point=>[point[1],point[0]]);
+                            tambahJalanPolyline=L.polyline(tambahJalanRoutePoints,{color:'#2563eb',weight:5}).addTo(tambahJalanMap);
+                            document.getElementById('jalan-point-count').textContent=tambahJalanRoutePoints.length+' titik mengikuti jalan dipilih.';
+                            document.getElementById('simpan-jalan-button').disabled=false;
+                        })
+                        .catch(function(error){
+                            tambahJalanRoutePoints=[];
+                            document.getElementById('jalan-point-count').textContent=error.message;
+                            document.getElementById('simpan-jalan-button').disabled=true;
+                        });
+                } else {
+                    document.getElementById('jalan-point-count').textContent='Pilih titik kedua untuk membentuk jalur jalan.';
+                }
             });
         } else {
             tambahJalanMap.invalidateSize();
@@ -181,14 +202,25 @@ function closeTambahJalan() {
     document.getElementById('tambah-jalan-modal').classList.add('hidden');
 }
 
+function resetTambahJalan() {
+    tambahJalanPoints=[];
+    tambahJalanRoutePoints=[];
+    if(tambahJalanPolyline) tambahJalanMap.removeLayer(tambahJalanPolyline);
+    tambahJalanPolyline=null;
+    tambahJalanMarkers.forEach(marker=>tambahJalanMap.removeLayer(marker));
+    tambahJalanMarkers=[];
+    document.getElementById('jalan-point-count').textContent='Belum ada titik jalur.';
+    document.getElementById('simpan-jalan-button').disabled=true;
+}
+
 const tambahJalanForm = document.querySelector('#tambah-jalan-modal form');
 tambahJalanForm.addEventListener('submit', function (event) {
-    if (tambahJalanPoints.length < 2) {
+    if (tambahJalanRoutePoints.length < 2) {
         event.preventDefault();
         return;
     }
     tambahJalanForm.querySelectorAll('[name^="coordinates["]').forEach(function (input) { input.remove(); });
-    tambahJalanPoints.forEach(function (point, index) {
+    tambahJalanRoutePoints.forEach(function (point, index) {
         [['0', point[0]], ['1', point[1]]].forEach(function ([axis, value]) {
             const input = document.createElement('input');
             input.type = 'hidden';

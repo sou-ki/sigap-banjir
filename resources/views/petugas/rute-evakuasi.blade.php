@@ -67,7 +67,7 @@
         <div class="flex-1 rounded-xl border border-gray-200 overflow-hidden relative">
             <div class="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 bg-yellow-50 border border-yellow-200 text-yellow-700 text-xs font-medium px-3 py-1.5 rounded-lg">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/></svg>
-                PROTOTIPE · Peta simulasi Kota Lhokseumawe
+                Peta rute Kota Lhokseumawe
             </div>
             <div id="petugas-rute-map"></div>
         </div>
@@ -92,49 +92,38 @@ function haversine(a,b) {
     const q=Math.sin(dLat/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLng/2)**2;
     return R*2*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));
 }
-function nearestNode(point,nodes) {
-    let nearest=0, min=Infinity;
-    nodes.forEach(function(node,index){const d=haversine(point,node); if(d<min){min=d;nearest=index;}});
-    return nearest;
+
+function segmentIntersects(a,b,c,d) {
+    const cross=(p,q,r)=>((q[0]-p[0])*(r[1]-p[1])-((q[1]-p[1])*(r[0]-p[0])));
+    const abC=cross(a,b,c), abD=cross(a,b,d), cdA=cross(c,d,a), cdB=cross(c,d,b);
+    return ((abC>=0&&abD<=0)||(abC<=0&&abD>=0))&&((cdA>=0&&cdB<=0)||(cdA<=0&&cdB>=0));
 }
-function shortestAlongRoads(start,end) {
-    let nodes=[], edges=[];
-    routeRoads.forEach(function(road){
-        if(road.status==='closed') return;
-        road.coordinates.forEach(function(point,index){
-            const key=point[0].toFixed(6)+','+point[1].toFixed(6);
-            let nodeIndex=nodes.findIndex(n=>n.key===key);
-            if(nodeIndex<0){nodeIndex=nodes.length;nodes.push({key,lat:Number(point[0]),lng:Number(point[1])});}
-            if(index>0){
-                const previous=road.coordinates[index-1];
-                const previousKey=previous[0].toFixed(6)+','+previous[1].toFixed(6);
-                const previousIndex=nodes.findIndex(n=>n.key===previousKey);
-                if(previousIndex>=0){
-                    const a=[nodes[previousIndex].lat,nodes[previousIndex].lng], b=[nodes[nodeIndex].lat,nodes[nodeIndex].lng], weight=haversine(a,b);
-                    edges.push([previousIndex,nodeIndex,weight]); edges.push([nodeIndex,previousIndex,weight]);
-                }
+
+function routeAvoidsClosedRoad(route) {
+    const closed=routeRoads.filter(road=>road.status==='closed');
+    if(closed.length===0) return true;
+    for(let i=1;i<route.length;i++) {
+        for(const road of closed) {
+            for(let j=1;j<road.coordinates.length;j++) {
+                if(segmentIntersects(route[i-1],route[i],road.coordinates[j-1],road.coordinates[j])) return false;
             }
-        });
-    });
-    if(nodes.length===0) return [start,end];
-    const startIndex=nearestNode(start,nodes.map(n=>[n.lat,n.lng]));
-    const endIndex=nearestNode(end,nodes.map(n=>[n.lat,n.lng]));
-    const graph=nodes.map(()=>[]);
-    edges.forEach(([a,b,w])=>graph[a].push([b,w]));
-    const dist=Array(nodes.length).fill(Infinity), prev=Array(nodes.length).fill(null), visited=new Set();
-    dist[startIndex]=0;
-    for(let i=0;i<nodes.length;i++){
-        let u=-1,best=Infinity;
-        for(let j=0;j<nodes.length;j++) if(!visited.has(j)&&dist[j]<best){best=dist[j];u=j;}
-        if(u<0||u===endIndex) break;
-        visited.add(u);
-        graph[u].forEach(([v,w])=>{if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}});
+        }
     }
-    if(!prev[endIndex]&&startIndex!==endIndex) return [start,[nodes[startIndex].lat,nodes[startIndex].lng],end];
-    const path=[]; let u=endIndex;
-    while(u!==null){path.unshift([nodes[u].lat,nodes[u].lng]); if(u===startIndex)break; u=prev[u];}
-    if(path.length===0) path.push([nodes[startIndex].lat,nodes[startIndex].lng],[nodes[endIndex].lat,nodes[endIndex].lng]);
-    return [start,...path,end];
+    return true;
+}
+
+async function fetchRoadRoute(points) {
+    if(points.length<2) throw new Error('Minimal dua titik diperlukan.');
+    const coordinates=points.map(point=>point[1]+','+point[0]).join(';');
+    const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+coordinates+'?alternatives=true&steps=false&geometries=geojson&overview=full');
+    if(!response.ok) throw new Error('Layanan pencarian rute tidak dapat dihubungi.');
+    const data=await response.json();
+    if(data.code!=='Ok'||!data.routes?.length) throw new Error('Rute jalan tidak ditemukan.');
+    const routes=data.routes.map(route=>route.geometry.coordinates.map(point=>[point[1],point[0]]));
+    const safeRoutes=routes.filter(routeAvoidsClosedRoad);
+    const route=(safeRoutes.length?safeRoutes:routes)[0];
+    const distance=route.reduce((sum,point,index)=>index?sum+haversine(route[index-1],point):0,0);
+    return {route, distance, duration:distance*3};
 }
 document.addEventListener('DOMContentLoaded', function() {
     petugasRuteMap = L.map('petugas-rute-map',{zoomControl:false,attributionControl:false}).setView([5.1801,97.1500],13);
@@ -169,25 +158,31 @@ function aktifkanPilihTitikP(){
         pilihTitikP=false;
     });
 }
-function cariRuteP(){
+async function cariRuteP(){
     if(petugasRouteLine)petugasRuteMap.removeLayer(petugasRouteLine);
     const start=titikAwalCustom || originCoordinates[document.getElementById('p-awal').value] || originCoordinates['Mon Geudong'];
     const shelter=document.getElementById('p-tujuan').selectedOptions[0];
     const end=[Number(shelter?.dataset.lat||5.182),Number(shelter?.dataset.lng||97.142)];
-    const route=shortestAlongRoads(start,end);
-    petugasRouteLine=L.polyline(route,{color:'#2563eb',weight:5,opacity:0.9}).addTo(petugasRuteMap);
-    petugasRuteMap.fitBounds(L.latLngBounds(route),{padding:[30,30]});
-    const distance=route.reduce((sum,p,i)=>i?sum+haversine(route[i-1],p):0,0);
+    const result=document.getElementById('rute-result-p');
+    result.classList.remove('hidden');
+    result.innerHTML='<p class="text-blue-700">Mencari rute berdasarkan jalan yang tersedia...</p>';
+    try {
+        const found=await fetchRoadRoute([start,end]);
+        petugasRouteLine=L.polyline(found.route,{color:'#2563eb',weight:5,opacity:0.9}).addTo(petugasRuteMap);
+        petugasRuteMap.fitBounds(L.latLngBounds(found.route),{padding:[30,30]});
+        const distance=found.distance;
+        const duration=found.duration;
     const shelterName=shelter?.dataset.name||'Lokasi Pengungsian';
     const address=shelter?.dataset.address||'Kota Lhokseumawe';
     const sisa=shelter?.dataset.sisa||'0';
-    const result=document.getElementById('rute-result-p');
-    result.innerHTML='<p class="font-bold text-blue-800 mb-1">Rute terpendek berdasarkan jalur jalan</p>'+
-        '<p class="text-blue-700">≈ '+distance.toFixed(1)+' km · ≈ '+Math.max(1,Math.round(distance*3))+' menit</p>'+
-        '<p class="text-green-600 mt-1">✓ Mengikuti jalur terdaftar</p>'+
-        '<div class="border-t border-blue-100 pt-2 mt-2"><p class="font-semibold text-blue-800">Tujuan: '+shelterName+'</p>'+
-        '<p class="text-gray-500">'+address+' · sisa kapasitas '+sisa+' orang.</p></div>';
-    document.getElementById('rute-result-p').classList.remove('hidden');
+        result.innerHTML='<p class="font-bold text-blue-800 mb-1">Rute jalan terpilih</p>'+
+            '<p class="text-blue-700">≈ '+distance.toFixed(1)+' km · ≈ '+Math.max(1,Math.round(duration))+' menit</p>'+
+            '<p class="text-green-600 mt-1">✓ Mengikuti ruas jalan OpenStreetMap</p>'+
+            '<div class="border-t border-blue-100 pt-2 mt-2"><p class="font-semibold text-blue-800">Tujuan: '+shelterName+'</p>'+
+            '<p class="text-gray-500">'+address+' · sisa kapasitas '+sisa+' orang.</p></div>';
+    } catch(error) {
+        result.innerHTML='<p class="font-bold text-red-700">Rute tidak dapat dihitung</p><p class="text-red-600 mt-1">'+error.message+'</p>';
+    }
 }
 </script>
 @endpush
