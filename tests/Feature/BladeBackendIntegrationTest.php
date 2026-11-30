@@ -28,6 +28,7 @@ class BladeBackendIntegrationTest extends TestCase
     {
         $this->makeReport('Laporan terverifikasi', 'verified');
         $this->makeReport('Laporan privat menunggu', 'pending');
+        $this->makeReport('Laporan yang ditolak', 'rejected');
         $shelter = Shelter::create([
             'name' => 'Posko Database',
             'address' => 'Jalan Uji',
@@ -43,6 +44,7 @@ class BladeBackendIntegrationTest extends TestCase
             ->assertOk()
             ->assertSee('Laporan terverifikasi')
             ->assertDontSee('Laporan privat menunggu')
+            ->assertDontSee('Laporan yang ditolak')
             ->assertSee('Posko Database');
         $this->get(route('lokasi-pengungsian'))
             ->assertOk()
@@ -54,6 +56,7 @@ class BladeBackendIntegrationTest extends TestCase
     {
         $officer = User::factory()->create(['role' => 'petugas_bpbd', 'is_active' => true]);
         $this->makeReport('Insiden dari database', 'verified');
+        $this->makeReport('Insiden yang ditolak', 'rejected');
         RoadCondition::create([
             'road_name' => 'Jalan Database',
             'access_status' => 'limited',
@@ -71,7 +74,11 @@ class BladeBackendIntegrationTest extends TestCase
         ]);
 
         $this->actingAs($officer)
-            ->get(route('petugas.data-kejadian'))
+            ->get(route('petugas.peta-monitoring'))
+            ->assertOk()
+            ->assertSee('Insiden dari database')
+            ->assertDontSee('Insiden yang ditolak');
+        $this->get(route('petugas.data-kejadian'))
             ->assertOk()
             ->assertSee('Insiden dari database');
         $this->get(route('petugas.kondisi-jalan'))

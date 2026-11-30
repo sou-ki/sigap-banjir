@@ -213,6 +213,7 @@ class BladeIntegrationController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $kejadian = FloodReport::query()
+            ->whereIn('status', ['verified', 'in_progress', 'resolved'])
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
                 $query->where('title', 'like', "%{$search}%")
                     ->orWhere('village', 'like', "%{$search}%")
@@ -436,6 +437,9 @@ class BladeIntegrationController extends Controller
                 default => 'Belum Terpenuhi',
             },
             $need->id,
+            $need->category ?? '',
+            $need->urgency,
+            $need->status,
         ]);
         $availableReports = FloodReport::query()->latest('occurred_at')->get(['id', 'report_number']);
         $availableShelters = Shelter::query()->where('status', '!=', 'closed')->orderBy('name')->get(['id', 'name', 'village']);

@@ -12,19 +12,28 @@
     </div>
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        @php
+            $needStatusCounts = [
+                'all' => $needRecords->count(),
+                'unfulfilled' => $needRecords->whereIn('status', ['open', 'partially_fulfilled'])->count(),
+                'fulfilled' => $needRecords->where('status', 'fulfilled')->count(),
+                'cancelled' => $needRecords->where('status', 'cancelled')->count(),
+            ];
+        @endphp
         <div class="flex gap-1 px-4 py-3 border-b border-gray-100 overflow-x-auto">
-            @foreach(['Semua '.$kebutuhan->count(),'Belum Terpenuhi '.$kebutuhan->filter(fn ($item) => $item[9] === 'Belum Terpenuhi')->count(),'Terpenuhi '.$kebutuhan->filter(fn ($item) => $item[9] === 'Terpenuhi')->count()] as $t)
-            <button class="text-xs {{ $loop->first?'font-semibold bg-gray-900 text-white':'font-medium bg-gray-100 text-gray-600 hover:bg-gray-200' }} px-3 py-1.5 rounded-lg whitespace-nowrap">{{ $t }}</button>
+            @foreach(['all' => 'Semua', 'unfulfilled' => 'Belum Terpenuhi', 'fulfilled' => 'Terpenuhi', 'cancelled' => 'Dibatalkan'] as $filter => $label)
+            <button type="button" data-need-status="{{ $filter }}" aria-pressed="{{ $filter === 'all' ? 'true' : 'false' }}" class="need-status-filter text-xs {{ $filter === 'all' ? 'font-semibold bg-gray-900 text-white' : 'font-medium bg-gray-100 text-gray-600 hover:bg-gray-200' }} px-3 py-1.5 rounded-lg whitespace-nowrap">{{ $label }} {{ $needStatusCounts[$filter] }}</button>
             @endforeach
         </div>
         <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-100 flex-wrap">
             <div class="relative flex-1 min-w-36">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input type="text" placeholder="Cari kode, lokasi, atau barang..." class="text-xs border border-gray-200 rounded-lg pl-8 pr-3 py-2 w-full focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <input id="need-search" type="search" placeholder="Cari kode, lokasi, atau barang..." class="text-xs border border-gray-200 rounded-lg pl-8 pr-3 py-2 w-full focus:outline-none focus:ring-1 focus:ring-blue-500">
             </div>
-            @foreach(['Semua lokasi','Semua kategori','Semua prioritas','Semua status'] as $f)
-            <select class="text-xs border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"><option>{{ $f }}</option></select>
-            @endforeach
+            <select id="need-location-filter" aria-label="Filter lokasi" class="text-xs border border-gray-200 rounded-lg px-3 py-2 bg-white"><option value="">Semua lokasi</option>@foreach($needRecords->pluck('location')->filter()->unique()->sort() as $location)<option value="{{ $location }}">{{ $location }}</option>@endforeach</select>
+            <select id="need-category-filter" aria-label="Filter kategori" class="text-xs border border-gray-200 rounded-lg px-3 py-2 bg-white"><option value="">Semua kategori</option>@foreach($needRecords->pluck('category')->filter()->unique()->sort() as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select>
+            <select id="need-urgency-filter" aria-label="Filter prioritas" class="text-xs border border-gray-200 rounded-lg px-3 py-2 bg-white"><option value="">Semua prioritas</option><option value="urgent">Mendesak</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select>
+            <select id="need-state-filter" aria-label="Filter status" class="text-xs border border-gray-200 rounded-lg px-3 py-2 bg-white"><option value="">Semua status</option><option value="open">Belum terpenuhi</option><option value="partially_fulfilled">Sebagian terpenuhi</option><option value="fulfilled">Terpenuhi</option><option value="cancelled">Dibatalkan</option></select>
         </div>
 
         <div class="overflow-x-auto">
@@ -38,7 +47,7 @@
                     $pc=['red'=>'bg-red-100 text-red-700','orange'=>'bg-orange-100 text-orange-700','yellow'=>'bg-yellow-100 text-yellow-700','gray'=>'bg-gray-100 text-gray-600'];
                     @endphp
                     @foreach($kebutuhan as $k)
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50" data-need-row data-search="{{ implode(' ', array_slice($k, 0, 4)) }}" data-location="{{ $k[1] }}" data-category="{{ $k[11] }}" data-urgency="{{ $k[12] }}" data-status="{{ $k[13] }}">
                         <td class="px-3 py-2.5 font-mono font-semibold text-blue-700">{{ $k[0] }}</td>
                         <td class="px-3 py-2.5 text-gray-900 font-medium">{{ $k[1] }}</td>
                         <td class="px-3 py-2.5 text-gray-500 font-mono">{{ $k[2] }}</td>
@@ -60,8 +69,8 @@
             </table>
         </div>
         <div class="px-4 py-3 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan {{ $kebutuhan->count() }} data.</span>
-            <div class="flex gap-1"><button class="w-6 h-6 border border-gray-200 rounded text-xs bg-blue-600 text-white">1</button><button class="w-6 h-6 border border-gray-200 rounded text-xs text-gray-600">2</button></div>
+            <span>Menampilkan <span id="visible-need-count">{{ $kebutuhan->count() }}</span> dari {{ $kebutuhan->count() }} data.</span>
+            <span id="empty-need-filter" class="hidden">Tidak ada kebutuhan yang cocok dengan filter.</span>
         </div>
     </div>
 </div>
@@ -167,6 +176,53 @@
 @push('scripts')
 <script>
 const kebutuhanRecords = @json($needRecordsJson);
+
+let activeNeedStatus = 'all';
+function filterLogisticsNeeds() {
+    const search = document.getElementById('need-search').value.trim().toLocaleLowerCase('id-ID');
+    const location = document.getElementById('need-location-filter').value;
+    const category = document.getElementById('need-category-filter').value;
+    const urgency = document.getElementById('need-urgency-filter').value;
+    const status = document.getElementById('need-state-filter').value;
+    let visible = 0;
+
+    document.querySelectorAll('[data-need-row]').forEach((row) => {
+        const rawStatus = row.dataset.status;
+        const matchesTab = activeNeedStatus === 'all'
+            || (activeNeedStatus === 'unfulfilled' && ['open', 'partially_fulfilled'].includes(rawStatus))
+            || rawStatus === activeNeedStatus;
+        const matches = matchesTab
+            && (!search || row.dataset.search.toLocaleLowerCase('id-ID').includes(search))
+            && (!location || row.dataset.location === location)
+            && (!category || row.dataset.category === category)
+            && (!urgency || row.dataset.urgency === urgency)
+            && (!status || rawStatus === status);
+        row.classList.toggle('hidden', !matches);
+        if (matches) visible++;
+    });
+
+    document.getElementById('visible-need-count').textContent = visible;
+    document.getElementById('empty-need-filter').classList.toggle('hidden', visible > 0);
+}
+
+document.querySelectorAll('.need-status-filter').forEach((button) => button.addEventListener('click', () => {
+    activeNeedStatus = button.dataset.needStatus;
+    document.querySelectorAll('.need-status-filter').forEach((tab) => {
+        const selected = tab === button;
+        tab.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        tab.classList.toggle('bg-gray-900', selected);
+        tab.classList.toggle('text-white', selected);
+        tab.classList.toggle('font-semibold', selected);
+        tab.classList.toggle('bg-gray-100', !selected);
+        tab.classList.toggle('text-gray-600', !selected);
+        tab.classList.toggle('font-medium', !selected);
+    });
+    filterLogisticsNeeds();
+}));
+['need-search', 'need-location-filter', 'need-category-filter', 'need-urgency-filter', 'need-state-filter'].forEach((id) => {
+    document.getElementById(id).addEventListener(id === 'need-search' ? 'input' : 'change', filterLogisticsNeeds);
+});
+filterLogisticsNeeds();
 
 function getNeed(id) {
     return kebutuhanRecords[String(id)];
