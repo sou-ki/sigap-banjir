@@ -10,10 +10,10 @@
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-gray-100 flex items-center gap-3">
-            <div class="relative flex-1 max-w-xs">
+            <form method="GET" action="{{ route('petugas.data-kejadian') }}" class="relative flex-1 max-w-xs">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input type="text" placeholder="Cari kejadian..." class="text-xs border border-gray-200 rounded-lg pl-8 pr-3 py-2 w-full focus:outline-none focus:ring-1 focus:ring-blue-500">
-            </div>
+                <input type="search" name="q" value="{{ $search }}" placeholder="Cari kejadian..." class="text-xs border border-gray-200 rounded-lg pl-8 pr-3 py-2 w-full focus:outline-none focus:ring-1 focus:ring-blue-500">
+            </form>
         </div>
 
         <div class="grid gap-2 px-4 py-2.5 bg-gray-50 border-b border-gray-100 text-xs font-bold text-gray-500 uppercase tracking-wide" style="grid-template-columns:50px 2fr 1fr 1fr 1.2fr 1.2fr 100px">
@@ -28,7 +28,7 @@
         <div class="divide-y divide-gray-50" id="kejadian-tbody">
             @forelse($kejadian as $i => $k)
             <div class="grid gap-2 px-4 py-3 text-sm items-center" style="grid-template-columns:50px 2fr 1fr 1fr 1.2fr 1.2fr 100px">
-                <span class="text-xs font-mono text-gray-500">{{ $loop->iteration }}</span>
+                <span class="text-xs font-mono text-gray-500">{{ $kejadian->firstItem() + $loop->index }}</span>
                 <div>
                     <p class="text-xs font-semibold text-gray-900">{{ $k['title'] }}</p>
                     <p class="text-xs text-gray-400">{{ $k['loc'] }}</p>
@@ -75,8 +75,8 @@
             @endforelse
         </div>
         <div class="px-4 py-3 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan {{ $kejadian->count() }} dari {{ $kejadian->count() }} data.</span>
-            <div class="flex gap-1"><button class="w-6 h-6 border border-gray-200 rounded text-gray-500 text-xs">1</button></div>
+            <span>Menampilkan {{ $kejadian->firstItem() ?? 0 }}–{{ $kejadian->lastItem() ?? 0 }} dari {{ $kejadian->total() }} data.</span>
+            {{ $kejadian->links() }}
         </div>
     </div>
 </div>

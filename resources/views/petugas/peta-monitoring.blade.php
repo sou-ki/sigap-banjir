@@ -37,7 +37,7 @@
     <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-xl font-extrabold text-gray-900">Peta Monitoring</h2>
-            <p id="report-count" class="text-sm text-gray-500">{{ $reports->count() }} laporan berkoordinat. Titik berasal dari laporan banjir tersimpan.</p>
+            <p id="report-count" class="text-sm text-gray-500">{{ $reports->count() }} laporan berkoordinat · {{ $mapShelters->count() }} titik pengungsian (termasuk usulan).</p>
         </div>
         <button id="open-incident-modal" type="button" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700">
             + Catat Kejadian
@@ -117,7 +117,7 @@
 
         <section class="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-gray-200 bg-white">
             <div class="absolute left-3 top-3 z-[500] rounded-lg border border-blue-100 bg-white/95 px-3 py-1.5 text-xs font-medium text-blue-800 shadow-sm">
-                Titik kejadian dari laporan banjir
+                Laporan banjir dan titik pengungsian
             </div>
             <div class="absolute bottom-3 left-3 z-[500] rounded-xl border border-gray-200 bg-white/95 p-3 text-xs shadow-md">
                 <p class="mb-2 font-bold text-gray-800">Legenda</p>
@@ -126,10 +126,11 @@
                     <div class="flex items-center gap-2"><span class="dot bg-orange-400"></span> Bahaya sedang</div>
                     <div class="flex items-center gap-2"><span class="dot bg-yellow-400"></span> Bahaya rendah</div>
                     <div class="flex items-center gap-2"><span class="h-3 w-3 rounded-full border-2 border-dashed border-blue-600"></span> Belum terverifikasi</div>
+                    <div class="flex items-center gap-2"><span class="inline-block h-3 w-3 rounded-full bg-green-600"></span> Titik pengungsian / usulan</div>
                 </div>
             </div>
             <div id="mon-map"></div>
-            <div id="empty-map" class="{{ $reports->isEmpty() ? '' : 'hidden' }} pointer-events-none absolute inset-0 z-[400] flex items-center justify-center bg-white/50">
+            <div id="empty-map" class="{{ $reports->isEmpty() && $mapShelters->isEmpty() ? '' : 'hidden' }} pointer-events-none absolute inset-0 z-[400] flex items-center justify-center bg-white/50">
                 <p class="rounded-lg bg-white/95 px-4 py-3 text-sm text-gray-600 shadow">Belum ada laporan berkoordinat untuk ditampilkan.</p>
             </div>
         </section>
@@ -222,6 +223,7 @@
 @push('scripts')
 <script>
 const floodReports = @js($mapReports);
+const mapShelters = @js($mapShelters);
 const reportStatusLabels = @js($statusLabels);
 const reportDangerLabels = @js($dangerLabels);
 const verificationQueueUrl = @js(route('petugas.verifikasi-laporan', ['status' => 'all']));
@@ -245,6 +247,25 @@ const markerEntries = floodReports.map((report) => {
 
     markerById.set(String(report.id), marker);
     return { report, marker };
+});
+
+const shelterMarkers = mapShelters.map((shelter) => {
+    const marker = L.circleMarker([shelter.latitude, shelter.longitude], {
+        radius: 8,
+        fillColor: '#16a34a',
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.95,
+    });
+    const details = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = shelter.name;
+    const info = document.createElement('p');
+    const status = { standby: 'Siaga / usulan', active: 'Aktif', full: 'Penuh' }[shelter.status] || shelter.status;
+    info.textContent = `${status} · ${shelter.occupant_count}/${shelter.capacity} orang · ${shelter.address}`;
+    details.append(title, info);
+    marker.bindPopup(details).addTo(monitoringMap);
+    return marker;
 });
 
 function createReportPopup(report) {
@@ -272,8 +293,11 @@ function createReportPopup(report) {
     return container;
 }
 
-if (markerEntries.length) {
-    const bounds = L.latLngBounds(markerEntries.map(({ report }) => [report.latitude, report.longitude]));
+if (markerEntries.length || shelterMarkers.length) {
+    const bounds = L.latLngBounds([
+        ...markerEntries.map(({ report }) => [report.latitude, report.longitude]),
+        ...mapShelters.map((shelter) => [shelter.latitude, shelter.longitude]),
+    ]);
     monitoringMap.fitBounds(bounds, { padding: [35, 35], maxZoom: 14 });
 }
 
@@ -305,8 +329,8 @@ function applyReportFilters() {
         const marker = markerById.get(item.dataset.reportId);
         item.classList.toggle('hidden', !marker || !monitoringMap.hasLayer(marker));
     });
-    document.getElementById('report-count').textContent = `${visibleCount} laporan sesuai filter. Titik berasal dari laporan banjir tersimpan.`;
-    document.getElementById('empty-map').classList.toggle('hidden', visibleCount > 0);
+    document.getElementById('report-count').textContent = `${visibleCount} laporan sesuai filter · ${mapShelters.length} titik pengungsian (termasuk usulan).`;
+    document.getElementById('empty-map').classList.toggle('hidden', visibleCount > 0 || mapShelters.length > 0);
 }
 
 document.getElementById('report-search').addEventListener('input', applyReportFilters);

@@ -10,8 +10,8 @@
 
     {{-- Tabs --}}
     <div class="flex gap-1 mb-5 bg-gray-100 rounded-xl p-1 w-fit">
-        @foreach(['Penyaluran 3','Pengiriman Aktif 13','Aktivitas'] as $t)
-        <button class="text-xs font-medium px-3 py-1.5 rounded-lg {{ $loop->first ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">{{ $t }}</button>
+        @foreach($statusLabels as $value => $label)
+        <a href="{{ route('koordinator.riwayat-distribusi', ['status' => $value]) }}" class="text-xs font-medium px-3 py-1.5 rounded-lg {{ $status === $value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }}">{{ $label }} ({{ $value === 'all' ? $distributionCounts->sum() : (int) ($distributionCounts[$value] ?? 0) }})</a>
         @endforeach
     </div>
 
@@ -54,7 +54,8 @@
             </table>
         </div>
         <div class="px-4 py-2.5 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan {{ $distributions->count() }} data</span>
+            <span>Menampilkan {{ $distributions->firstItem() ?? 0 }}–{{ $distributions->lastItem() ?? 0 }} dari {{ $distributions->total() }} data</span>
+            {{ $distributions->links() }}
         </div>
     </div>
 </div>

@@ -25,18 +25,13 @@
                     {{ $a[3] }}
                 </p>
             </div>
-            <div class="flex flex-wrap gap-1 mb-3">
-                @foreach(explode(', ',$a[5]) as $k)
-                <span class="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">{{ $k }}</span>
-                @endforeach
-            </div>
-            <p class="text-xs text-gray-400">Ditugaskan: {{ $a[6] }}</p>
+            <p class="text-xs text-gray-400">Ditugaskan: {{ $a[5] }}</p>
             @php
-                $nextStatus = ['assigned'=>'en_route','en_route'=>'in_progress','in_progress'=>'completed'][$a[8]] ?? null;
+                $nextStatus = ['assigned'=>'en_route','en_route'=>'in_progress','in_progress'=>'completed'][$a[7]] ?? null;
                 $nextLabel = ['en_route'=>'Mulai Perjalanan','in_progress'=>'Mulai Bertugas','completed'=>'Selesaikan Tugas'][$nextStatus] ?? null;
             @endphp
             @if($nextStatus)
-            <form method="POST" action="{{ route('backend.koordinator.assignments.update', $a[7]) }}" class="mt-4">
+            <form method="POST" action="{{ route('backend.koordinator.assignments.update', $a[6]) }}" class="mt-4">
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="status" value="{{ $nextStatus }}">

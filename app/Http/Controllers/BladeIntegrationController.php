@@ -13,13 +13,13 @@ use App\Models\StockMovement;
 use App\Models\Volunteer;
 use App\Models\VolunteerAssignment;
 use App\Models\VolunteerNeed;
-use App\Models\VolunteerSkill;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\RoadCondition;
 use App\Models\Shelter;
 use App\Models\EvacuationRoute;
+use App\Models\User;
 
 class BladeIntegrationController extends Controller
 {
@@ -135,7 +135,7 @@ class BladeIntegrationController extends Controller
             ->get();
         $shelters = Shelter::query()
             ->with('facilities:id,shelter_id,name')
-            ->whereIn('status', ['active', 'full'])
+            ->whereIn('status', ['standby', 'active', 'full'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->orderBy('name')
@@ -147,15 +147,22 @@ class BladeIntegrationController extends Controller
             'title' => $report->title,
             'loc' => $report->village,
             'level' => $this->dangerLabel($report->danger_level),
+            'danger' => $report->danger_level,
             'water' => $this->waterLevelLabel($report->water_level_cm),
             'color' => $this->dangerColor($report->danger_level),
             'verified' => true,
+            'is_new' => $report->occurred_at?->gte(now()->subDay()) ?? false,
         ])->values();
         $mapShelters = $shelters->map(fn (Shelter $shelter): array => [
             'lat' => (float) $shelter->latitude,
             'lng' => (float) $shelter->longitude,
             'name' => $shelter->name,
             'cap' => number_format($shelter->capacity - $shelter->occupant_count).' orang tersedia',
+            'status' => match ($shelter->status) {
+                'active' => 'Aktif',
+                'full' => 'Penuh',
+                default => 'Siaga / usulan',
+            },
         ])->values();
         $reports = $reports->map(fn (FloodReport $report): array => [
             'loc' => $report->village ?: 'Lokasi tidak disebutkan',
@@ -164,9 +171,14 @@ class BladeIntegrationController extends Controller
             'level' => $this->dangerLabel($report->danger_level),
             'color' => $this->dangerColorName($report->danger_level),
             'verified' => true,
+            'danger' => $report->danger_level,
+            'is_new' => $report->occurred_at?->gte(now()->subDay()) ?? false,
         ]);
 
-        return view('peta-banjir', compact('reports', 'mapFloodReports', 'mapShelters'));
+        return response()
+            ->view('peta-banjir', compact('reports', 'mapFloodReports', 'mapShelters'))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function publicShelters()
@@ -197,12 +209,19 @@ class BladeIntegrationController extends Controller
         return view('lokasi-pengungsian', compact('shelters'));
     }
 
-    public function incidentData()
+    public function incidentData(Request $request)
     {
+        $search = trim((string) $request->query('q', ''));
         $kejadian = FloodReport::query()
+            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
+                $query->where('title', 'like', "%{$search}%")
+                    ->orWhere('village', 'like', "%{$search}%")
+                    ->orWhere('report_number', 'like', "%{$search}%");
+            }))
             ->latest('occurred_at')
-            ->get()
-            ->map(fn (FloodReport $report): array => [
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (FloodReport $report): array => [
                 'id' => $report->id,
                 'no' => $report->report_number,
                 'title' => $report->title,
@@ -213,7 +232,7 @@ class BladeIntegrationController extends Controller
                 'status_code' => $report->status,
             ]);
 
-        return view('petugas.data-kejadian', compact('kejadian'));
+        return view('petugas.data-kejadian', compact('kejadian', 'search'));
     }
 
     public function roadConditions()
@@ -247,8 +266,15 @@ class BladeIntegrationController extends Controller
                 'coordinates' => $road->coordinates,
             ])->values();
         $selectedRoad = $roads->first();
+        $mapShelters = Shelter::query()
+            ->whereIn('status', ['active', 'full'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['latitude', 'longitude'])
+            ->map(fn (Shelter $shelter): array => [(float) $shelter->latitude, (float) $shelter->longitude])
+            ->values();
 
-        return view('petugas.kondisi-jalan', compact('jalan', 'roadMapData', 'selectedRoad'));
+        return view('petugas.kondisi-jalan', compact('jalan', 'roadMapData', 'selectedRoad', 'mapShelters'));
     }
 
     public function evacuationRoutes()
@@ -270,7 +296,52 @@ class BladeIntegrationController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'address', 'village', 'latitude', 'longitude', 'capacity', 'occupant_count']);
 
-        return view('petugas.rute-evakuasi', compact('roads', 'shelters'));
+        $defaultOrigins = [
+            'Mon Geudong' => [5.183, 97.148],
+            'Hagu Selatan' => [5.178, 97.153],
+            'Banda Sakti' => [5.180, 97.150],
+            'Pusong' => [5.195, 97.165],
+            'Cunda' => [5.170, 97.150],
+            'Blang Pulo' => [5.173, 97.138],
+            'Lancang Garam' => [5.188, 97.152],
+            'Batuphat' => [5.175, 97.145],
+            'Ujong Blang' => [5.170, 97.160],
+            'Kuta Blang' => [5.185, 97.145],
+            'Keude Aceh' => [5.182, 97.142],
+        ];
+
+        $villages = FloodReport::query()
+            ->whereNotNull('village')
+            ->where('village', '!=', '')
+            ->distinct()
+            ->orderBy('village')
+            ->pluck('village');
+
+        $originOptions = collect();
+        foreach ($villages as $village) {
+            $coordinates = $defaultOrigins[$village] ?? null;
+            if ($coordinates === null) {
+                $report = FloodReport::query()
+                    ->where('village', $village)
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->latest('occurred_at')
+                    ->first(['latitude', 'longitude']);
+                if ($report) {
+                    $coordinates = [(float) $report->latitude, (float) $report->longitude];
+                }
+            }
+            if ($coordinates !== null) {
+                $originOptions->push(['name' => $village, 'lat' => $coordinates[0], 'lng' => $coordinates[1]]);
+            }
+        }
+        if ($originOptions->isEmpty()) {
+            $originOptions = collect($defaultOrigins)->map(
+                fn (array $coordinates, string $name): array => ['name' => $name, 'lat' => $coordinates[0], 'lng' => $coordinates[1]]
+            )->values();
+        }
+
+        return view('petugas.rute-evakuasi', compact('roads', 'shelters', 'originOptions'));
     }
 
     public function staffShelters()
@@ -309,7 +380,7 @@ class BladeIntegrationController extends Controller
         $stockStats = [
             'total' => number_format($total, 0, ',', '.'),
             'allocated' => number_format($allocated, 0, ',', '.'),
-            'available' => number_format($total, 0, ',', '.'),
+            'available' => number_format(max(0, $total - $allocated), 0, ',', '.'),
             'distributed' => number_format($distributed, 0, ',', '.'),
             'types' => $stockItems->count(),
         ];
@@ -322,8 +393,10 @@ class BladeIntegrationController extends Controller
             $item->unit,
             $item->source ?: '-',
             $item->storage_location ?: '-',
-            $this->quantityLabel($item->quantity),
-            (float) $item->quantity > 0 ? 'Tersedia' : 'Habis',
+            $this->quantityLabel(max(0, (float) $item->quantity - (float) ($item->reserved_quantity ?? 0))),
+            (float) $item->quantity <= 0
+                ? 'Habis'
+                : (max(0, (float) $item->quantity - (float) ($item->reserved_quantity ?? 0)) <= 0 ? 'Dialokasikan' : 'Tersedia'),
             $item->id,
         ]);
 
@@ -427,14 +500,22 @@ class BladeIntegrationController extends Controller
         return view('petugas.penyaluran-bantuan', compact('distributions'));
     }
 
-    public function staffLogisticsHistory()
+    public function staffLogisticsHistory(Request $request)
     {
-        $distributions = ReliefDistribution::query()
+        $status = $request->query('status', 'all');
+        $statusLabels = ['all' => 'Semua', 'in_transit' => 'Dalam Pengiriman', 'delivered' => 'Sampai', 'confirmed' => 'Diterima'];
+        abort_unless(isset($statusLabels[$status]), 404);
+        $distributionCounts = ReliefDistribution::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $query = ReliefDistribution::query()
             ->with(['allocation.stockItem:id,name,unit', 'preparer:id,name'])
-            ->latest('shipped_at')
-            ->get();
+            ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
+            ->latest('shipped_at');
+        $distributions = $query->paginate(20)->withQueryString();
 
-        return view('petugas.riwayat-logistik', compact('distributions'));
+        return view('petugas.riwayat-logistik', compact('distributions', 'status', 'statusLabels', 'distributionCounts'));
     }
 
     public function staffLogisticsDashboard()
@@ -443,7 +524,7 @@ class BladeIntegrationController extends Controller
             'allocations as reserved_quantity' => fn (Builder $query) => $query->where('status', 'approved'),
         ], 'quantity')->orderBy('name')->get();
         $needs = LogisticsNeed::query()
-            ->with(['floodReport:id,report_number', 'reporter:id,name'])
+            ->with(['floodReport:id,report_number,latitude,longitude', 'shelter:id,name,latitude,longitude', 'reporter:id,name'])
             ->whereNotIn('status', ['fulfilled', 'cancelled'])
             ->orderByRaw("CASE urgency WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
             ->latest('reported_at')
@@ -501,7 +582,40 @@ class BladeIntegrationController extends Controller
             },
         ]);
 
-        return view('petugas.dashboard-logistik', compact('stats', 'stockCategories', 'needRows', 'distributionRows'));
+        $mapShelters = Shelter::query()
+            ->whereIn('status', ['active', 'full'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['latitude', 'longitude'])
+            ->map(fn (Shelter $shelter): array => [(float) $shelter->latitude, (float) $shelter->longitude])
+            ->values();
+        $mapNeeds = $needs
+            ->filter(fn (LogisticsNeed $need): bool => $need->shelter?->latitude || $need->floodReport?->latitude)
+            ->map(function (LogisticsNeed $need): array {
+                $lat = $need->shelter?->latitude ?? $need->floodReport?->latitude;
+                $lng = $need->shelter?->longitude ?? $need->floodReport?->longitude;
+
+                return [(float) $lat, (float) $lng];
+            })->values();
+        $mapReports = FloodReport::query()
+            ->whereIn('status', ['verified', 'in_progress'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->latest('occurred_at')
+            ->get(['latitude', 'longitude', 'danger_level'])
+            ->map(fn (FloodReport $report): array => [
+                (float) $report->latitude,
+                (float) $report->longitude,
+                $this->dangerColor($report->danger_level),
+            ])->values();
+        $recentLogisticsActivity = ActivityLog::query()
+            ->with('user:id,name')
+            ->whereIn('category', ['logistics', 'logistics_need', 'relief_allocation', 'relief_distribution'])
+            ->latest('created_at')
+            ->limit(4)
+            ->get();
+
+        return view('petugas.dashboard-logistik', compact('stats', 'stockCategories', 'needRows', 'distributionRows', 'mapShelters', 'mapNeeds', 'mapReports', 'recentLogisticsActivity'));
     }
 
     public function staffPriorityNeeds()
@@ -685,6 +799,21 @@ class BladeIntegrationController extends Controller
             ->latest('created_at')
             ->limit(5)
             ->get();
+        $mapNeeds = $needs
+            ->filter(fn (LogisticsNeed $need): bool => $need->shelter?->latitude || $need->floodReport?->latitude)
+            ->map(function (LogisticsNeed $need): array {
+                $lat = $need->shelter?->latitude ?? $need->floodReport?->latitude;
+                $lng = $need->shelter?->longitude ?? $need->floodReport?->longitude;
+
+                return [(float) $lat, (float) $lng];
+            })->values();
+        $mapShelters = Shelter::query()
+            ->whereIn('status', ['active', 'full'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['latitude', 'longitude'])
+            ->map(fn (Shelter $shelter): array => [(float) $shelter->latitude, (float) $shelter->longitude])
+            ->values();
 
         return view('koordinator.dashboard-logistik', compact(
             'stats',
@@ -693,6 +822,8 @@ class BladeIntegrationController extends Controller
             'urgentNeeds',
             'distributionRows',
             'activities',
+            'mapNeeds',
+            'mapShelters',
         ));
     }
 
@@ -703,7 +834,6 @@ class BladeIntegrationController extends Controller
             'status' => ['nullable', Rule::in(['available', 'assigned', 'unavailable'])],
         ]);
         $volunteers = Volunteer::query()
-            ->with('skills:id,name')
             ->when($validated['search'] ?? null, fn (Builder $query, string $search) => $query->where('name', 'like', "%{$search}%"))
             ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->orderBy('name')
@@ -719,11 +849,9 @@ class BladeIntegrationController extends Controller
             },
             $volunteer->id,
             $volunteer->status,
-            $volunteer->skills->pluck('name')->all(),
         ]);
-        $skills = VolunteerSkill::query()->orderBy('name')->get(['id', 'name']);
 
-        return view('koordinator.data-relawan', compact('relawan', 'skills'));
+        return view('koordinator.data-relawan', compact('relawan'));
     }
 
     public function coordinatorVolunteerNeeds()
@@ -736,7 +864,6 @@ class BladeIntegrationController extends Controller
             $need->need_number,
             $need->title,
             $need->location,
-            implode(', ', $need->required_skills ?? []),
             $need->volunteers_assigned.'/'.$need->volunteers_required,
             'Prioritas '.match ($need->priority) {
                 'urgent' => 'Mendesak',
@@ -751,17 +878,16 @@ class BladeIntegrationController extends Controller
             },
             $need->id,
         ]);
-        $skills = VolunteerSkill::query()->orderBy('name')->get(['id', 'name']);
         $shelters = Shelter::query()->where('status', '!=', 'closed')->orderBy('name')->get(['id', 'name', 'village']);
         $reports = FloodReport::query()->latest('occurred_at')->get(['id', 'report_number']);
 
-        return view('koordinator.kebutuhan-relawan', compact('rows', 'skills', 'shelters', 'reports'));
+        return view('koordinator.kebutuhan-relawan', compact('rows', 'shelters', 'reports'));
     }
 
     public function coordinatorAssignments()
     {
         $assignments = VolunteerAssignment::query()
-            ->with(['need:id,need_number,title,location,priority,required_skills', 'volunteer:id,name,phone'])
+            ->with(['need:id,need_number,title,location,priority', 'volunteer:id,name,phone'])
             ->whereIn('status', ['assigned', 'en_route', 'in_progress'])
             ->latest('assigned_at')
             ->get();
@@ -775,7 +901,6 @@ class BladeIntegrationController extends Controller
                 'in_progress' => 'Berlangsung',
                 default => 'Ditugaskan',
             },
-            implode(', ', $assignment->need?->required_skills ?? []),
             $assignment->assigned_at?->format('d M Y, H:i') ?? '-',
             $assignment->id,
             $assignment->status,
@@ -791,7 +916,7 @@ class BladeIntegrationController extends Controller
             'status' => ['nullable', Rule::in(['completed', 'cancelled'])],
         ]);
         $assignments = VolunteerAssignment::query()
-            ->with(['need:id,title,location,required_skills', 'volunteer:id,name'])
+            ->with(['need:id,title,location', 'volunteer:id,name'])
             ->whereIn('status', ['completed', 'cancelled'])
             ->when($validated['search'] ?? null, function (Builder $query, string $search): void {
                 $query->where(function (Builder $query) use ($search): void {
@@ -806,14 +931,23 @@ class BladeIntegrationController extends Controller
         return view('koordinator.riwayat-penugasan', compact('assignments'));
     }
 
-    public function coordinatorDistributionHistory()
+    public function coordinatorDistributionHistory(Request $request)
     {
+        $status = $request->query('status', 'all');
+        $statusLabels = ['all' => 'Semua', 'in_transit' => 'Dalam Pengiriman', 'delivered' => 'Sampai', 'confirmed' => 'Diterima'];
+        abort_unless(isset($statusLabels[$status]), 404);
+        $distributionCounts = ReliefDistribution::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
         $distributions = ReliefDistribution::query()
             ->with(['allocation.stockItem:id,name,unit', 'preparer:id,name', 'confirmer:id,name'])
+            ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
             ->latest('shipped_at')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('koordinator.riwayat-distribusi', compact('distributions'));
+        return view('koordinator.riwayat-distribusi', compact('distributions', 'status', 'statusLabels', 'distributionCounts'));
     }
 
     public function coordinatorVolunteerAllocation(\Illuminate\Http\Request $request)
@@ -824,7 +958,7 @@ class BladeIntegrationController extends Controller
             ->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
             ->latest()
             ->get();
-        $volunteers = Volunteer::query()->with('skills:id,name')->where('status', 'available')->orderBy('name')->get();
+        $volunteers = Volunteer::query()->where('status', 'available')->orderBy('name')->get();
         $selectedNeedId = $kebutuhan->contains('id', $request->integer('need_id'))
             ? $request->integer('need_id')
             : $kebutuhan->first()?->id;
@@ -859,6 +993,332 @@ class BladeIntegrationController extends Controller
             ]);
 
         return view('koordinator.alokasi-relawan', compact('kebutuhan', 'volunteers', 'aktif', 'selectedNeedId', 'selectedNeed', 'selectedCoordinates', 'selectedVolunteerId'));
+    }
+
+    public function home()
+    {
+        $verifiedReports = FloodReport::query()
+            ->where('status', 'verified')
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->latest('occurred_at')
+            ->get();
+
+        $homeStats = [
+            'verified_reports' => FloodReport::where('status', 'verified')->count(),
+            'affected_locations' => FloodReport::query()
+                ->whereIn('status', ['verified', 'in_progress'])
+                ->whereNotNull('village')
+                ->distinct('village')
+                ->count('village'),
+            'shelters' => Shelter::whereIn('status', ['standby', 'active', 'full'])->count(),
+            'in_progress' => FloodReport::where('status', 'in_progress')->count(),
+        ];
+
+        $mapFloodReports = $verifiedReports->map(fn (FloodReport $report): array => [
+            'lat' => (float) $report->latitude,
+            'lng' => (float) $report->longitude,
+            'title' => $report->title,
+            'loc' => $report->village,
+            'color' => $this->dangerColor($report->danger_level),
+        ])->values();
+
+        $recentReports = FloodReport::query()
+            ->whereIn('status', ['verified', 'in_progress', 'resolved'])
+            ->latest('occurred_at')
+            ->limit(3)
+            ->get()
+            ->map(fn (FloodReport $report): array => [
+                'title' => $report->title,
+                'location' => $report->village ?: 'Lokasi tidak disebutkan',
+                'date' => $report->occurred_at?->format('d M Y, H:i') ?? '-',
+                'level' => $this->dangerLabel($report->danger_level),
+                'color' => $this->dangerColorName($report->danger_level),
+                'water' => $this->waterLevelLabel($report->water_level_cm),
+            ])->values();
+
+        return view('home', compact('homeStats', 'mapFloodReports', 'recentReports'));
+    }
+
+    public function adminDashboard()
+    {
+        $usersByRole = User::query()
+            ->selectRaw('role, count(*) as total')
+            ->groupBy('role')
+            ->pluck('total', 'role');
+
+        $totalUsers = (int) $usersByRole->sum();
+        $activeUsers = User::where('is_active', true)->count();
+        $inactiveUsers = User::where('is_active', false)->count();
+
+        $dashboardStats = [
+            'total_users' => $totalUsers,
+            'active_users' => $activeUsers,
+            'inactive_users' => $inactiveUsers,
+            'total_reports' => FloodReport::count(),
+        ];
+
+        $roleColors = [
+            'admin_sistem' => ['Admin Sistem', 'bg-blue-800'],
+            'petugas_bpbd' => ['Petugas Penanggulangan Bencana', 'bg-blue-500'],
+            'koordinator_relawan' => ['Koordinator Relawan', 'bg-green-500'],
+            'masyarakat' => ['Masyarakat', 'bg-gray-300'],
+        ];
+        $roleRows = collect($roleColors)->map(fn (array $meta, string $role): array => [
+            $meta[0],
+            (string) ($usersByRole[$role] ?? 0),
+            $meta[1],
+        ])->values();
+
+        $roleBars = [
+            ['Admin', (int) ($usersByRole['admin_sistem'] ?? 0), 'bg-blue-600'],
+            ['Petugas', (int) ($usersByRole['petugas_bpbd'] ?? 0), 'bg-blue-500'],
+            ['Koordinator', (int) ($usersByRole['koordinator_relawan'] ?? 0), 'bg-blue-400'],
+            ['Masyarakat', (int) ($usersByRole['masyarakat'] ?? 0), 'bg-blue-300'],
+        ];
+        $maxRoleBar = max(1, collect($roleBars)->max(fn (array $bar): int => $bar[1]));
+        $roleBars = collect($roleBars)->map(fn (array $bar): array => [
+            $bar[0],
+            (string) $bar[1],
+            $bar[2],
+            $bar[1] > 0 ? max(6, (int) round($bar[1] / $maxRoleBar * 90)) : 6,
+        ])->all();
+
+        $recentActivity = ActivityLog::query()
+            ->with('user:id,name,role')
+            ->latest('created_at')
+            ->limit(6)
+            ->get()
+            ->map(fn (ActivityLog $log): array => [
+                str_replace('_', ' ', ucfirst($log->action)),
+                $log->user?->name ?? 'Sistem',
+                $log->user?->roleLabel() ?? 'Sistem',
+                $log->created_at?->format('d M Y, H:i') ?? '-',
+            ])->values();
+
+        $roleCounts = $roleRows->map(fn (array $row): array => [$row[0], $row[1], $row[2]])->all();
+
+        return view('admin.dashboard', compact('dashboardStats', 'roleRows', 'roleBars', 'recentActivity', 'roleCounts', 'totalUsers'));
+    }
+
+    public function coordinatorDashboard()
+    {
+        $volunteerCounts = [
+            'available' => Volunteer::where('status', 'available')->count(),
+            'assigned' => Volunteer::where('status', 'assigned')->count(),
+            'unavailable' => Volunteer::where('status', 'unavailable')->count(),
+        ];
+        $totalVolunteers = array_sum($volunteerCounts);
+
+        $openNeeds = VolunteerNeed::query()
+            ->whereIn('status', ['open', 'partially_filled'])
+            ->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
+            ->latest()
+            ->get();
+
+        $dashboardStats = [
+            'needs_total' => VolunteerNeed::count(),
+            'needs_open' => $openNeeds->count(),
+            'volunteers_available' => $volunteerCounts['available'],
+            'volunteers_assigned' => $volunteerCounts['assigned'],
+            'volunteers_unavailable' => $volunteerCounts['unavailable'],
+        ];
+
+        $assignmentBars = [
+            ['Ditugaskan', (string) VolunteerAssignment::where('status', 'assigned')->count(), 'bg-gray-200'],
+            ['Menuju', (string) VolunteerAssignment::where('status', 'en_route')->count(), 'bg-teal-400'],
+            ['Berlangsung', (string) VolunteerAssignment::where('status', 'in_progress')->count(), 'bg-teal-500'],
+            ['Selesai', (string) VolunteerAssignment::where('status', 'completed')->count(), 'bg-teal-600'],
+        ];
+        $activeAssignments = VolunteerAssignment::whereIn('status', ['assigned', 'en_route', 'in_progress'])->count();
+
+        $priorityNeeds = $openNeeds->take(5)->map(fn (VolunteerNeed $need): array => [
+            $need->title,
+            $need->location.' · '.$need->volunteers_assigned.'/'.$need->volunteers_required.' relawan',
+            'Prioritas '.match ($need->priority) {
+                'urgent' => 'Mendesak',
+                'high' => 'Tinggi',
+                'medium' => 'Sedang',
+                default => 'Rendah',
+            },
+            match ($need->priority) {
+                'urgent', 'high' => 'red',
+                'medium' => 'orange',
+                default => 'yellow',
+            },
+        ])->values();
+
+        return view('koordinator.dashboard', compact(
+            'dashboardStats',
+            'volunteerCounts',
+            'totalVolunteers',
+            'assignmentBars',
+            'activeAssignments',
+            'priorityNeeds',
+        ));
+    }
+
+    public function coordinatorPriorityNeeds()
+    {
+        $needs = LogisticsNeed::query()
+            ->with(['reporter:id,name', 'shelter:id,name'])
+            ->whereNotIn('status', ['fulfilled', 'cancelled'])
+            ->orderByRaw("CASE urgency WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
+            ->latest('reported_at')
+            ->get();
+
+        $group = function ($items) {
+            return $items->map(fn (LogisticsNeed $need): array => [
+                $need->location,
+                $need->need_number,
+                $need->item_name,
+                $this->quantityLabel($need->quantity_required).' '.$need->unit,
+                (int) round((float) $need->quantity_allocated),
+                (int) round((float) $need->quantity_required),
+                ($need->reported_at?->format('d M Y, H:i') ?? '-').' oleh '.($need->reporter?->name ?? 'Pelapor'),
+            ])->values();
+        };
+
+        $urgentNeeds = $group($needs->where('urgency', 'urgent'));
+        $highNeeds = $group($needs->where('urgency', 'high'));
+        $normalNeeds = $needs->whereIn('urgency', ['medium', 'low'])
+            ->map(fn (LogisticsNeed $need): array => [
+                $need->location,
+                $need->need_number,
+                $need->item_name,
+                $this->quantityLabel($need->quantity_required).' '.$need->unit,
+                (int) round((float) $need->quantity_allocated),
+                (int) round((float) $need->quantity_required),
+                $need->urgency === 'medium' ? 'Sedang' : 'Rendah',
+            ])->values();
+
+        $totalPriority = $needs->count();
+
+        return view('koordinator.kebutuhan-berdasarkan-prioritas', compact(
+            'urgentNeeds',
+            'highNeeds',
+            'normalNeeds',
+            'totalPriority',
+        ));
+    }
+
+    public function staffStatistics()
+    {
+        $statusCounts = FloodReport::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $dangerCounts = FloodReport::query()
+            ->selectRaw('danger_level, count(*) as total')
+            ->groupBy('danger_level')
+            ->pluck('total', 'danger_level');
+
+        $dailyReports = FloodReport::query()
+            ->selectRaw('date(occurred_at) as report_date, count(*) as total')
+            ->where('occurred_at', '>=', now()->subDays(2)->startOfDay())
+            ->groupByRaw('date(occurred_at)')
+            ->orderBy('report_date')
+            ->get()
+            ->keyBy('report_date');
+
+        $dailyBars = collect(range(2, 0))->map(function (int $daysAgo) use ($dailyReports): array {
+            $date = now()->subDays($daysAgo);
+            $key = $date->toDateString();
+            $total = (int) ($dailyReports[$key]->total ?? 0);
+            $colors = ['bg-blue-300', 'bg-blue-400', 'bg-blue-600'];
+            return [$date->format('d M'), (string) $total, $colors[2 - $daysAgo] ?? 'bg-blue-400'];
+        })->values();
+
+        $topVillages = FloodReport::query()
+            ->whereNotNull('village')
+            ->selectRaw('village, count(*) as total')
+            ->groupBy('village')
+            ->orderByDesc('total')
+            ->limit(5)
+            ->get();
+        $maxVillage = max(1, (int) $topVillages->max('total'));
+        $villageBars = $topVillages->map(fn (FloodReport $row): array => [
+            $row->village,
+            (int) $row->total,
+            (int) round(((int) $row->total / $maxVillage) * 100),
+        ])->values();
+
+        $recentReports = FloodReport::query()
+            ->latest('occurred_at')
+            ->limit(6)
+            ->get()
+            ->map(fn (FloodReport $report): array => [
+                $report->report_number,
+                $report->village ?: 'Lokasi tidak disebutkan',
+                $report->occurred_at?->format('d M Y, H:i') ?? '-',
+                $this->dangerLabel($report->danger_level),
+                $this->dangerColorName($report->danger_level),
+                match ($report->status) {
+                    'verified', 'in_progress', 'resolved' => 'Terverifikasi',
+                    'rejected' => 'Ditolak',
+                    'needs_clarification' => 'Perlu Klarifikasi',
+                    default => 'Menunggu Verifikasi',
+                },
+            ])->values();
+
+        $verificationCounts = [
+            'verified' => (int) (($statusCounts['verified'] ?? 0) + ($statusCounts['in_progress'] ?? 0) + ($statusCounts['resolved'] ?? 0)),
+            'pending' => (int) ($statusCounts['pending'] ?? 0),
+            'clarification' => (int) ($statusCounts['needs_clarification'] ?? 0),
+            'rejected' => (int) ($statusCounts['rejected'] ?? 0),
+        ];
+        $totalReports = (int) $statusCounts->sum();
+
+        $dangerTotals = [
+            'high' => (int) ($dangerCounts['high'] ?? 0),
+            'medium' => (int) ($dangerCounts['medium'] ?? 0),
+            'low' => (int) ($dangerCounts['low'] ?? 0),
+        ];
+
+        return view('petugas.statistik', compact(
+            'dailyBars',
+            'verificationCounts',
+            'dangerTotals',
+            'totalReports',
+            'villageBars',
+            'recentReports',
+        ));
+    }
+
+    public function coordinatorActivityReport()
+    {
+        $assignmentStats = [
+            'completed' => VolunteerAssignment::where('status', 'completed')->count(),
+            'total' => VolunteerAssignment::count(),
+            'cancelled' => VolunteerAssignment::where('status', 'cancelled')->count(),
+        ];
+
+        $completedAssignments = VolunteerAssignment::query()
+            ->with(['need:id,title,location', 'volunteer:id,name'])
+            ->where('status', 'completed')
+            ->latest('completed_at')
+            ->limit(5)
+            ->get();
+
+        $logisticsStats = [
+            'confirmed' => ReliefDistribution::where('status', 'confirmed')->count(),
+            'in_progress' => ReliefDistribution::whereIn('status', ['prepared', 'in_transit', 'delivered'])->count(),
+            'needs' => LogisticsNeed::whereNotIn('status', ['fulfilled', 'cancelled'])->count(),
+        ];
+
+        $recentActivities = ActivityLog::query()
+            ->with('user:id,name')
+            ->whereIn('category', ['logistics', 'logistics_need', 'relief_allocation', 'relief_distribution'])
+            ->latest('created_at')
+            ->limit(5)
+            ->get();
+
+        return view('koordinator.laporan-kegiatan', compact(
+            'assignmentStats',
+            'completedAssignments',
+            'logisticsStats',
+            'recentActivities',
+        ));
     }
 
     private function dangerLabel(?string $level): string

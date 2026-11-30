@@ -148,7 +148,6 @@ class BladeBackendIntegrationTest extends TestCase
             'location' => 'Posko Pengujian',
             'volunteers_required' => 1,
             'volunteers_assigned' => 1,
-            'required_skills' => [],
             'priority' => 'medium',
             'status' => 'filled',
         ]);

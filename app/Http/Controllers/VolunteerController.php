@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Volunteer;
 use App\Models\VolunteerAssignment;
 use App\Models\VolunteerNeed;
-use App\Models\VolunteerSkill;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +23,7 @@ class VolunteerController extends BackendController
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $volunteers = Volunteer::query()
-            ->with(['skills:id,name', 'user:id,email'])
+            ->with('user:id,email')
             ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($validated['search'] ?? null, function (Builder $query, string $search): void {
                 $query->where(fn (Builder $query) => $query->where('name', 'like', "%{$search}%")
@@ -46,20 +45,15 @@ class VolunteerController extends BackendController
             'phone' => ['required', 'string', 'regex:/^\+?[0-9\s().-]{8,30}$/', 'max:30'],
             'domicile' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:3000'],
-            'skills' => ['sometimes', 'array', 'max:50'],
-            'skills.*' => ['required', 'string', 'exists:volunteer_skills,name', 'distinct'],
         ]);
         $volunteer = DB::transaction(function () use ($request, $validated): Volunteer {
-            $skillNames = $validated['skills'] ?? [];
-            unset($validated['skills']);
             $volunteer = Volunteer::create([
                 ...$validated,
                 'status' => 'available',
             ]);
-            $volunteer->skills()->sync(VolunteerSkill::whereIn('name', $skillNames)->pluck('id'));
             $this->activityLogger->log($request, 'volunteer', 'created', $volunteer);
 
-            return $volunteer->load('skills');
+            return $volunteer;
         });
 
         return $this->respond($request, $volunteer, 'Data relawan berhasil ditambahkan.', 201);
@@ -73,19 +67,12 @@ class VolunteerController extends BackendController
             'phone' => ['sometimes', 'required', 'string', 'regex:/^\+?[0-9\s().-]{8,30}$/', 'max:30'],
             'domicile' => ['sometimes', 'nullable', 'string', 'max:255'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:3000'],
-            'skills' => ['sometimes', 'array', 'max:50'],
-            'skills.*' => ['required', 'string', 'exists:volunteer_skills,name', 'distinct'],
         ]);
         $volunteer = DB::transaction(function () use ($request, $volunteer, $validated): Volunteer {
-            $skillNames = $validated['skills'] ?? null;
-            unset($validated['skills']);
             $volunteer->update($validated);
-            if ($skillNames !== null) {
-                $volunteer->skills()->sync(VolunteerSkill::whereIn('name', $skillNames)->pluck('id'));
-            }
             $this->activityLogger->log($request, 'volunteer', 'updated', $volunteer);
 
-            return $volunteer->fresh()->load('skills');
+            return $volunteer->fresh();
         });
 
         return $this->respond($request, $volunteer, 'Data relawan berhasil diperbarui.');
@@ -101,22 +88,6 @@ class VolunteerController extends BackendController
         $this->activityLogger->log($request, 'volunteer', 'status_changed', $volunteer, $validated);
 
         return $this->respond($request, $volunteer, 'Status relawan berhasil diperbarui.');
-    }
-
-    public function skills(): JsonResponse
-    {
-        return response()->json(VolunteerSkill::query()->withCount('volunteers')->orderBy('name')->get());
-    }
-
-    public function storeSkill(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:volunteer_skills,name'],
-        ]);
-        $skill = VolunteerSkill::create($validated);
-        $this->activityLogger->log($request, 'volunteer_skill', 'created', $skill);
-
-        return $this->respond($request, $skill, 'Keahlian relawan berhasil ditambahkan.', 201);
     }
 
     public function needs(Request $request): JsonResponse
@@ -153,8 +124,6 @@ class VolunteerController extends BackendController
             'flood_report_id' => ['nullable', 'integer', 'exists:flood_reports,id'],
             'shelter_id' => ['nullable', 'integer', 'exists:shelters,id'],
             'volunteers_required' => ['required', 'integer', 'min:1', 'max:10000'],
-            'required_skills' => ['sometimes', 'array', 'max:50'],
-            'required_skills.*' => ['required', 'string', 'exists:volunteer_skills,name', 'distinct'],
             'priority' => ['required', Rule::in(['low', 'medium', 'high', 'urgent'])],
         ]);
         $need = DB::transaction(function () use ($request, $validated): VolunteerNeed {
@@ -181,8 +150,6 @@ class VolunteerController extends BackendController
             'flood_report_id' => ['sometimes', 'nullable', 'integer', 'exists:flood_reports,id'],
             'shelter_id' => ['sometimes', 'nullable', 'integer', 'exists:shelters,id'],
             'volunteers_required' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
-            'required_skills' => ['sometimes', 'array', 'max:50'],
-            'required_skills.*' => ['required', 'string', 'exists:volunteer_skills,name', 'distinct'],
             'priority' => ['sometimes', 'required', Rule::in(['low', 'medium', 'high', 'urgent'])],
         ]);
         if (isset($validated['volunteers_required']) && $validated['volunteers_required'] < $volunteerNeed->volunteers_assigned) {
@@ -239,7 +206,7 @@ class VolunteerController extends BackendController
         ]);
         $assignment = DB::transaction(function () use ($request, $validated): VolunteerAssignment {
             $need = VolunteerNeed::query()->lockForUpdate()->findOrFail($validated['volunteer_need_id']);
-            $volunteer = Volunteer::query()->lockForUpdate()->with('skills')->findOrFail($validated['volunteer_id']);
+            $volunteer = Volunteer::query()->lockForUpdate()->findOrFail($validated['volunteer_id']);
             if (! in_array($need->status, ['open', 'partially_filled'], true)) {
                 throw ValidationException::withMessages(['volunteer_need_id' => 'Kebutuhan ini tidak menerima penugasan baru.']);
             }
@@ -248,10 +215,6 @@ class VolunteerController extends BackendController
             }
             if ($volunteer->status !== 'available') {
                 throw ValidationException::withMessages(['volunteer_id' => 'Relawan tidak tersedia untuk ditugaskan.']);
-            }
-            $missingSkills = array_diff($need->required_skills ?? [], $volunteer->skills->pluck('name')->all());
-            if ($missingSkills !== []) {
-                throw ValidationException::withMessages(['volunteer_id' => 'Keahlian relawan belum memenuhi kebutuhan: '.implode(', ', $missingSkills).'.']);
             }
             if (VolunteerAssignment::where('volunteer_need_id', $need->id)->where('volunteer_id', $volunteer->id)->exists()) {
                 throw ValidationException::withMessages(['volunteer_id' => 'Relawan ini sudah pernah ditugaskan pada kebutuhan tersebut.']);

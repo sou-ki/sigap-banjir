@@ -59,13 +59,10 @@
                         var m = L.map('hero-map', { zoomControl:true, attributionControl:false, scrollWheelZoom:false })
                                   .setView([5.1801, 97.1500], 13);
                         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18 }).addTo(m);
-                        [[5.183,97.148,'Mon Geudong','#dc2626'],
-                         [5.178,97.153,'Keude Aceh','#d97706'],
-                         [5.175,97.145,'Hagu Selatan','#dc2626'],
-                         [5.185,97.155,'Banda Sakti','#16a34a']]
-                        .forEach(function(p){
-                            L.circleMarker([p[0],p[1]],{radius:12,fillColor:p[3],color:'#fff',weight:2,fillOpacity:0.85})
-                             .addTo(m).bindPopup('<b>'+p[2]+'</b>');
+                        var points = @json($mapFloodReports);
+                        points.forEach(function(p){
+                            L.circleMarker([p.lat,p.lng],{radius:12,fillColor:p.color,color:'#fff',weight:2,fillOpacity:0.85})
+                             .addTo(m).bindPopup('<b>'+(p.title||'Laporan banjir')+'</b><br>'+(p.loc||''));
                         });
                         m.invalidateSize();
                     });
@@ -79,7 +76,7 @@
                             </span>
                             <div>
                                 <p class="text-xs text-gray-500">Kejadian aktif terverifikasi</p>
-                                <p class="text-lg font-bold text-gray-900">4 titik</p>
+                                <p class="text-lg font-bold text-gray-900">{{ $homeStats['verified_reports'] }} titik</p>
                             </div>
                         </div>
                         <span class="inline-flex items-center gap-1 bg-yellow-100 text-yellow-700 text-xs font-semibold px-3 py-1 rounded-full">
@@ -117,7 +114,7 @@
                         <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
                     </svg>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 mb-1">6</p>
+                <p class="text-3xl font-bold text-gray-900 mb-1">{{ $homeStats['verified_reports'] }}</p>
                 <p class="text-sm text-gray-500">Laporan Banjir Terverifikasi</p>
             </div>
             <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
@@ -126,7 +123,7 @@
                         <path d="M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z"/>
                     </svg>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 mb-1">4</p>
+                <p class="text-3xl font-bold text-gray-900 mb-1">{{ $homeStats['affected_locations'] }}</p>
                 <p class="text-sm text-gray-500">Lokasi Terdampak</p>
             </div>
             <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
@@ -135,7 +132,7 @@
                         <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
                     </svg>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 mb-1">5</p>
+                <p class="text-3xl font-bold text-gray-900 mb-1">{{ $homeStats['shelters'] }}</p>
                 <p class="text-sm text-gray-500">Titik Pengungsian</p>
             </div>
             <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
@@ -144,7 +141,7 @@
                         <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
                     </svg>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 mb-1">3</p>
+                <p class="text-3xl font-bold text-gray-900 mb-1">{{ $homeStats['in_progress'] }}</p>
                 <p class="text-sm text-gray-500">Laporan Dalam Penanganan</p>
             </div>
         </div>
@@ -314,68 +311,39 @@
             </span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {{-- Report Card 1 --}}
+            @php
+                $reportBadges = [
+                    'red' => 'bg-red-100 text-red-700',
+                    'orange' => 'bg-orange-100 text-orange-700',
+                    'yellow' => 'bg-yellow-100 text-yellow-700',
+                    'gray' => 'bg-gray-100 text-gray-600',
+                ];
+            @endphp
+            @forelse($recentReports as $report)
             <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="inline-flex items-center gap-1.5 bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+                    <span class="inline-flex items-center gap-1.5 {{ $reportBadges[$report['color']] ?? $reportBadges['gray'] }} text-xs font-semibold px-2.5 py-1 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/>
                         </svg>
-                        Bahaya Tinggi
+                        {{ $report['level'] }}
                     </span>
-                    <span class="text-xs text-gray-400">24 Okt 2026, 05:40</span>
+                    <span class="text-xs text-gray-400">{{ $report['date'] }}</span>
                 </div>
-                <h3 class="font-semibold text-gray-900 mb-2">Jalan Perdagangan terendam setinggi paha</h3>
+                <h3 class="font-semibold text-gray-900 mb-2">{{ $report['title'] }}</h3>
                 <p class="text-sm text-gray-500 flex items-center gap-1 mb-3">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
                     </svg>
-                    Mon Geudong, Lhokseumawe
+                    {{ $report['location'] }}
                 </p>
-                <p class="text-sm text-gray-700">Tinggi air: <span class="font-semibold">Lebih dari 100 cm</span></p>
+                <p class="text-sm text-gray-700">Tinggi air: <span class="font-semibold">{{ $report['water'] }}</span></p>
             </div>
-
-            {{-- Report Card 2 --}}
-            <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="inline-flex items-center gap-1.5 bg-orange-100 text-orange-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/>
-                        </svg>
-                        Bahaya Sedang
-                    </span>
-                    <span class="text-xs text-gray-400">24 Okt 2026, 06:05</span>
-                </div>
-                <h3 class="font-semibold text-gray-900 mb-2">Genangan di depan pasar Keude Aceh</h3>
-                <p class="text-sm text-gray-500 flex items-center gap-1 mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                    </svg>
-                    Keude Aceh, Lhokseumawe
-                </p>
-                <p class="text-sm text-gray-700">Tinggi air: <span class="font-semibold">30–60 cm</span></p>
+            @empty
+            <div class="md:col-span-3 bg-white border border-gray-100 rounded-2xl p-6 text-center text-sm text-gray-500">
+                Belum ada laporan banjir terverifikasi.
             </div>
-
-            {{-- Report Card 3 --}}
-            <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm card-hover">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="inline-flex items-center gap-1.5 bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/>
-                        </svg>
-                        Bahaya Tinggi
-                    </span>
-                    <span class="text-xs text-gray-400">24 Okt 2026, 04:55</span>
-                </div>
-                <h3 class="font-semibold text-gray-900 mb-2">Air sungai meluap ke permukiman Hagu Selatan</h3>
-                <p class="text-sm text-gray-500 flex items-center gap-1 mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                    </svg>
-                    Hagu Selatan, Lhokseumawe
-                </p>
-                <p class="text-sm text-gray-700">Tinggi air: <span class="font-semibold">61–100 cm</span></p>
-            </div>
+            @endforelse
         </div>
     </div>
 </section>

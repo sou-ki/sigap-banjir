@@ -35,3 +35,18 @@
         box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15);
     }
 }
+
+/*
+ * Leaflet panes use internal z-index values up to 800 (controls) and would
+ * otherwise paint above sibling overlays (badges, zoom buttons, modals) and
+ * even sticky headers. Isolating every map inside its own stacking context
+ * keeps the map working while those overlays stay on top.
+ *
+ * Kept outside @layer so it wins over the unlayered Leaflet CSS loaded from
+ * the CDN.
+ */
+.leaflet-container {
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
+}

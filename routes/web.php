@@ -19,7 +19,7 @@ use App\Http\Controllers\VolunteerController;
 use Illuminate\Support\Facades\Route;
 
 // ── Public pages ──────────────────────────────────────────────────────────────
-Route::get('/', fn () => view('home'))->name('home');
+Route::get('/', [BladeIntegrationController::class, 'home'])->name('home');
 Route::get('/peta-banjir', [BladeIntegrationController::class, 'publicFloodMap'])->name('peta-banjir');
 Route::get('/lokasi-pengungsian', [BladeIntegrationController::class, 'publicShelters'])->name('lokasi-pengungsian');
 Route::get('/panduan-evakuasi', fn () => view('panduan-evakuasi'))->name('panduan-evakuasi');
@@ -76,7 +76,7 @@ Route::prefix('petugas')->name('petugas.')
         Route::get('/penyaluran-bantuan', [BladeIntegrationController::class, 'staffDistributions'])->name('penyaluran-bantuan');
         Route::get('/riwayat-logistik', [BladeIntegrationController::class, 'staffLogisticsHistory'])->name('riwayat-logistik');
         // Laporan
-        Route::get('/statistik', fn () => view('petugas.statistik'))->name('statistik');
+        Route::get('/statistik', [BladeIntegrationController::class, 'staffStatistics'])->name('statistik');
         Route::get('/profil', fn () => view('petugas.profil'))->name('profil');
     });
 
@@ -85,7 +85,7 @@ Route::prefix('koordinator')->name('koordinator.')
     ->middleware(['auth', 'active', 'role:koordinator_relawan'])
     ->group(function () {
         // Relawan
-        Route::get('/', fn () => view('koordinator.dashboard'))->name('dashboard');
+        Route::get('/', [BladeIntegrationController::class, 'coordinatorDashboard'])->name('dashboard');
         Route::get('/kebutuhan-relawan', [BladeIntegrationController::class, 'coordinatorVolunteerNeeds'])->name('kebutuhan-relawan');
         Route::get('/data-relawan', [BladeIntegrationController::class, 'coordinatorVolunteers'])->name('data-relawan');
         Route::get('/alokasi-relawan', [BladeIntegrationController::class, 'coordinatorVolunteerAllocation'])->name('alokasi-relawan');
@@ -95,12 +95,12 @@ Route::prefix('koordinator')->name('koordinator.')
         Route::get('/dashboard-logistik', [BladeIntegrationController::class, 'coordinatorLogisticsDashboard'])->name('dashboard-logistik');
         Route::get('/bantuan-dihimpun', [BladeIntegrationController::class, 'coordinatorCollectedAid'])->name('bantuan-dihimpun');
         Route::get('/kebutuhan-lapangan', [BladeIntegrationController::class, 'coordinatorLogisticsNeeds'])->name('kebutuhan-lapangan');
-        Route::get('/kebutuhan-berdasarkan-prioritas', fn () => view('koordinator.kebutuhan-berdasarkan-prioritas'))->name('kebutuhan-berdasarkan-prioritas');
+        Route::get('/kebutuhan-berdasarkan-prioritas', [BladeIntegrationController::class, 'coordinatorPriorityNeeds'])->name('kebutuhan-berdasarkan-prioritas');
         Route::get('/alokasi-penyaluran', [BladeIntegrationController::class, 'coordinatorDistributions'])->name('alokasi-penyaluran');
         Route::get('/konfirmasi-penerimaan', [BladeIntegrationController::class, 'coordinatorReceiptConfirmations'])->name('konfirmasi-penerimaan');
         Route::get('/riwayat-distribusi', [BladeIntegrationController::class, 'coordinatorDistributionHistory'])->name('riwayat-distribusi');
         // Lainnya
-        Route::get('/laporan-kegiatan', fn () => view('koordinator.laporan-kegiatan'))->name('laporan-kegiatan');
+        Route::get('/laporan-kegiatan', [BladeIntegrationController::class, 'coordinatorActivityReport'])->name('laporan-kegiatan');
         Route::get('/profil', fn () => view('koordinator.profil'))->name('profil');
     });
 
@@ -108,7 +108,7 @@ Route::prefix('koordinator')->name('koordinator.')
 Route::prefix('admin')->name('admin.')
     ->middleware(['auth', 'active', 'role:admin_sistem'])
     ->group(function () {
-        Route::get('/', fn () => view('admin.dashboard'))->name('dashboard');
+        Route::get('/', [BladeIntegrationController::class, 'adminDashboard'])->name('dashboard');
         Route::get('/manajemen-pengguna', [AdminController::class, 'manajemenPengguna'])->name('manajemen-pengguna');
         Route::post('/manajemen-pengguna', [AdminController::class, 'tambahPengguna'])->name('manajemen-pengguna.store');
         Route::patch('/manajemen-pengguna/{user}/toggle', [AdminController::class, 'toggleStatus'])->name('manajemen-pengguna.toggle');
@@ -224,10 +224,6 @@ Route::prefix('backend')->name('backend.')->group(function () {
                 ->middleware('permission:koordinator.volunteers,update')->name('volunteers.update');
             Route::patch('/volunteers/{volunteer}/status', [VolunteerController::class, 'updateVolunteerStatus'])
                 ->middleware('permission:koordinator.volunteers,update')->name('volunteers.status');
-            Route::get('/skills', [VolunteerController::class, 'skills'])
-                ->middleware('permission:koordinator.volunteers,view')->name('skills.index');
-            Route::post('/skills', [VolunteerController::class, 'storeSkill'])
-                ->middleware('permission:koordinator.volunteers,create')->name('skills.store');
             Route::get('/volunteer-needs', [VolunteerController::class, 'needs'])
                 ->middleware('permission:koordinator.volunteers,view')->name('volunteer-needs.index');
             Route::post('/volunteer-needs', [VolunteerController::class, 'storeNeed'])

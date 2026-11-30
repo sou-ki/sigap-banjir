@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\FloodReport;
 use App\Models\FloodReportPhoto;
+use App\Models\Shelter;
 use App\Support\IndonesianPhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class FloodReportController extends BackendController
     {
         $reports = FloodReport::query()
             ->whereIn('status', ['pending', 'needs_clarification', 'verified', 'in_progress', 'resolved'])
+            ->where('status', '!=', 'rejected')
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->latest('occurred_at')
@@ -59,7 +61,28 @@ class FloodReportController extends BackendController
             'status' => $report->status,
         ])->values();
 
-        return view('petugas.peta-monitoring', compact('reports', 'mapReports'));
+        $mapShelters = Shelter::query()
+            ->whereIn('status', ['standby', 'active', 'full'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('name')
+            ->get(['id', 'name', 'village', 'address', 'latitude', 'longitude', 'capacity', 'occupant_count', 'status'])
+            ->map(fn (Shelter $shelter): array => [
+                'id' => $shelter->id,
+                'name' => $shelter->name,
+                'village' => $shelter->village,
+                'address' => $shelter->address,
+                'latitude' => (float) $shelter->latitude,
+                'longitude' => (float) $shelter->longitude,
+                'capacity' => $shelter->capacity,
+                'occupant_count' => $shelter->occupant_count,
+                'status' => $shelter->status,
+            ])->values();
+
+        return response()
+            ->view('petugas.peta-monitoring', compact('reports', 'mapReports', 'mapShelters'))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function storeStaffIncident(Request $request)

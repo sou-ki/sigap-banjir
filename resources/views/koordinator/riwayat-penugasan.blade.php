@@ -39,7 +39,6 @@
                     <tr class="hover:bg-gray-50">
                         <td class="px-4 py-3">
                             <p class="font-semibold text-gray-900 text-sm">{{ $assignment->volunteer?->name ?? 'Relawan tidak tersedia' }}</p>
-                            <p class="text-xs text-gray-400 mt-0.5">{{ implode(', ', $assignment->need?->required_skills ?? []) ?: 'Tanpa keahlian khusus' }}</p>
                         </td>
                         <td class="px-4 py-3">
                             <p class="text-sm text-gray-700">{{ $assignment->need?->title ?? '-' }}</p>

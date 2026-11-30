@@ -58,19 +58,19 @@
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/>
                     </svg>
-                    PROTOTIPE · Peta simulasi Kota Lhokseumawe
+                    DATA DEMO · Periksa status lokasi dan laporan sebelum digunakan
                 </div>
 
                 {{-- Map zoom controls overlay --}}
                 <div class="absolute top-3 right-3 z-20 flex flex-col gap-1">
                     <button class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-lg font-bold text-gray-700 hover:bg-gray-50 flex items-center justify-center" onclick="mapZoomIn()">+</button>
                     <button class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-lg font-bold text-gray-700 hover:bg-gray-50 flex items-center justify-center" onclick="mapZoomOut()">−</button>
-                    <button class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center">
+                    <button type="button" title="Kembali ke tampilan awal" aria-label="Kembali ke tampilan awal" onclick="resetMapView()" class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
                         </svg>
                     </button>
-                    <button class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center">
+                    <button type="button" title="Tampilkan atau sembunyikan lokasi pengungsian" aria-label="Tampilkan atau sembunyikan lokasi pengungsian" onclick="toggleShelters()" class="w-8 h-8 bg-white border border-gray-200 rounded-lg shadow-sm text-gray-600 hover:bg-gray-50 flex items-center justify-center">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h4M3 12h4M3 17h4m6-10h8M13 12h8M13 17h8"/>
                         </svg>
@@ -89,7 +89,7 @@
                 </svg>
                 <div>
                     <p class="text-sm font-semibold text-blue-800">Informasi simulasi</p>
-                    <p class="text-sm text-blue-600 mt-0.5">Data pada peta ini adalah simulasi untuk demonstrasi prototipe dan bukan informasi bencana yang sebenarnya. Kondisi jalan dapat berubah sewaktu-waktu.</p>
+                    <p class="text-sm text-blue-600 mt-0.5">Laporan yang tampil telah diverifikasi dan titik pengungsian berstatus siaga bisa berupa usulan simulasi. Periksa status operasional sebelum menuju lokasi.</p>
                 </div>
             </div>
         </div>
@@ -107,7 +107,7 @@
                 $dotColors = ['red' => 'bg-red-500', 'orange' => 'bg-orange-400', 'yellow' => 'bg-yellow-400'];
                 @endphp
                 @foreach($reports as $r)
-                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                <div data-report-card data-danger="{{ $r['danger'] }}" data-new="{{ $r['is_new'] ? '1' : '0' }}" class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
                     <div class="flex items-center gap-2 mb-1">
                         <span class="dot {{ $dotColors[$r['color']] }}"></span>
                         <span class="text-sm font-semibold text-gray-900">{{ $r['loc'] }}</span>
@@ -148,6 +148,11 @@
 @push('scripts')
 <script>
 let mapInstance;
+let shelterLayer;
+const dangerLayers = {};
+const reportLayerEntries = [];
+let activeDanger = 'semua';
+let onlyNewReports = false;
 document.addEventListener('DOMContentLoaded', function () {
     mapInstance = L.map('main-map', { zoomControl: false, attributionControl: false }).setView([5.1801, 97.1500], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -155,8 +160,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }).addTo(mapInstance);
 
     const floodData = @json($mapFloodReports);
+    ['high', 'medium', 'low'].forEach(function(level) {
+        dangerLayers[level] = L.layerGroup().addTo(mapInstance);
+    });
 
     floodData.forEach(function(p) {
+        const targetLayer = dangerLayers[p.danger] || dangerLayers.low;
+        const reportLayer = L.layerGroup();
         const strokeColor = p.verified ? p.color : '#9ca3af';
         const dashArray = p.verified ? null : '6,4';
         const circle = L.circleMarker([p.lat, p.lng], {
@@ -167,7 +177,7 @@ document.addEventListener('DOMContentLoaded', function () {
             opacity: 1,
             fillOpacity: p.verified ? 0.35 : 0,
             dashArray: dashArray
-        }).addTo(mapInstance);
+        }).addTo(reportLayer);
 
         // Inner dot
         const inner = L.circleMarker([p.lat, p.lng], {
@@ -177,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
             weight: 2,
             opacity: 1,
             fillOpacity: 1
-        }).addTo(mapInstance);
+        }).addTo(reportLayer);
 
         // Check icon for verified
         if (p.verified) {
@@ -185,9 +195,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 html: '<div style="width:18px;height:18px;background:' + p.color + ';border-radius:50%;border:2px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)"><svg width="10" height="10" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>',
                 className: '', iconSize: [18, 18], iconAnchor: [9, 9]
             });
-            L.marker([p.lat, p.lng], { icon }).addTo(mapInstance)
+            L.marker([p.lat, p.lng], { icon }).addTo(reportLayer)
                 .bindPopup('<div style="min-width:190px;font-family:sans-serif"><strong style="font-size:13px">' + escapeHtml(p.title) + '</strong><br><span style="color:#6b7280;font-size:11px">📍 ' + escapeHtml(p.loc) + '</span><br><span style="background:' + p.color + ';color:#fff;font-size:10px;padding:2px 8px;border-radius:9999px;display:inline-block;margin-top:4px">' + escapeHtml(p.level) + '</span><br><span style="font-size:11px;display:block;margin-top:4px">Tinggi air: <strong>' + escapeHtml(p.water) + '</strong></span></div>');
         }
+        targetLayer.addLayer(reportLayer);
+        reportLayerEntries.push({ danger: p.danger, isNew: p.is_new, layer: reportLayer, parent: targetLayer });
     });
 
     const shelterData = @json($mapShelters);
@@ -196,10 +208,12 @@ document.addEventListener('DOMContentLoaded', function () {
         html: '<div style="background:#1d4ed8;width:28px;height:28px;border-radius:50%;border:2px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>',
         className: '', iconSize: [28, 28], iconAnchor: [14, 14]
     });
+    shelterLayer = L.layerGroup();
     shelterData.forEach(function(s) {
-        L.marker([s.lat, s.lng], { icon: shelterIcon }).addTo(mapInstance)
-            .bindPopup('<strong>' + escapeHtml(s.name) + '</strong><br><span style="font-size:11px">' + escapeHtml(s.cap) + '</span>');
+        L.marker([s.lat, s.lng], { icon: shelterIcon }).addTo(shelterLayer)
+            .bindPopup('<strong>' + escapeHtml(s.name) + '</strong><br><span style="font-size:11px">' + escapeHtml(s.status) + ' · ' + escapeHtml(s.cap) + '</span>');
     });
+    shelterLayer.addTo(mapInstance);
 
     // ── Legenda custom control ─────────────────────────────────────────────
     var LegendControl = L.Control.extend({
@@ -246,6 +260,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     new LegendControl().addTo(mapInstance);
+    applyMapFilters();
 });
 
 function escapeHtml(value) {
@@ -256,6 +271,12 @@ function escapeHtml(value) {
 
 function mapZoomIn() { if (mapInstance) mapInstance.zoomIn(); }
 function mapZoomOut() { if (mapInstance) mapInstance.zoomOut(); }
+function resetMapView() { if (mapInstance) mapInstance.setView([5.1801, 97.1500], 13); }
+function toggleShelters() {
+    if (!mapInstance || !shelterLayer) return;
+    if (mapInstance.hasLayer(shelterLayer)) mapInstance.removeLayer(shelterLayer);
+    else shelterLayer.addTo(mapInstance);
+}
 
 function toggleLegendControl(header) {
     var body = document.getElementById('leg-body');
@@ -268,8 +289,10 @@ function toggleLegendControl(header) {
 
 const dangerBtns = ['btn-semua','btn-tinggi','btn-sedang','btn-rendah'];
 function setDanger(active) {
+    activeDanger = active;
     dangerBtns.forEach(id => {
         const el = document.getElementById(id);
+        if (!el) return;
         if (id === 'btn-' + active) {
             el.classList.add('bg-gray-900','text-white');
             el.classList.remove('bg-white','text-gray-700');
@@ -278,7 +301,33 @@ function setDanger(active) {
             el.classList.add('bg-white','text-gray-700');
         }
     });
+    applyMapFilters();
 }
+
+function applyMapFilters() {
+    const dangerByButton = { semua: ['high', 'medium', 'low'], tinggi: ['high'], sedang: ['medium'], rendah: ['low'] };
+    const visibleLevels = dangerByButton[activeDanger] || dangerByButton.semua;
+    Object.entries(dangerLayers).forEach(([level, layer]) => {
+        if (!mapInstance || !layer) return;
+        if (visibleLevels.includes(level)) layer.addTo(mapInstance);
+        else mapInstance.removeLayer(layer);
+    });
+    reportLayerEntries.forEach(entry => {
+        const visible = visibleLevels.includes(entry.danger) && (!onlyNewReports || entry.isNew);
+        if (visible) entry.parent.addLayer(entry.layer);
+        else entry.parent.removeLayer(entry.layer);
+    });
+    document.querySelectorAll('[data-report-card]').forEach(card => {
+        const matchesDanger = visibleLevels.includes(card.dataset.danger);
+        const matchesNew = !onlyNewReports || card.dataset.new === '1';
+        card.classList.toggle('hidden', !(matchesDanger && matchesNew));
+    });
+}
+
+document.getElementById('only-new')?.addEventListener('change', function() {
+    onlyNewReports = this.checked;
+    applyMapFilters();
+});
 
 const tabBtns = ['tab-semua','tab-terbaru','tab-terverifikasi'];
 function setTab(active) {

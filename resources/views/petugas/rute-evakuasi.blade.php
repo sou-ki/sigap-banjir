@@ -28,8 +28,8 @@
             <div class="relative">
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Lokasi Awal</label>
                 <select id="p-awal" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
-                    @foreach(['Mon Geudong','Hagu Selatan','Banda Sakti','Pusong','Cunda','Blang Pulo','Lancang Garam','Batuphat','Ujong Blang','Kuta Blang','Keude Aceh'] as $location)
-                    <option value="{{ $location }}" @selected($location === 'Mon Geudong')>{{ $location }}</option>
+                    @foreach($originOptions as $origin)
+                    <option value="{{ $origin['name'] }}" data-lat="{{ $origin['lat'] }}" data-lng="{{ $origin['lng'] }}" @selected($loop->first)>{{ $origin['name'] }}</option>
                     @endforeach
                 </select>
             </div>
@@ -81,12 +81,18 @@ let petugasRuteMap, petugasRouteLine;
 let pilihTitikP = false;
 let titikAwalCustom = null;
 const routeRoads = @json($roads);
-const originCoordinates = {
-    'Mon Geudong':[5.183,97.148], 'Hagu Selatan':[5.178,97.153], 'Banda Sakti':[5.180,97.150],
-    'Pusong':[5.195,97.165], 'Cunda':[5.170,97.150], 'Blang Pulo':[5.173,97.138],
-    'Lancang Garam':[5.188,97.152], 'Batuphat':[5.175,97.145], 'Ujong Blang':[5.170,97.160],
-    'Kuta Blang':[5.185,97.145], 'Keude Aceh':[5.182,97.142]
-};
+const shelterMarkers = @json($shelters->map(fn ($shelter) => [(float) $shelter->latitude, (float) $shelter->longitude])->values());
+const originCoordinates = (function () {
+    const map = {};
+    document.querySelectorAll('#p-awal option').forEach(function (option) {
+        const lat = Number(option.dataset.lat);
+        const lng = Number(option.dataset.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            map[option.value] = [lat, lng];
+        }
+    });
+    return map;
+})();
 function haversine(a,b) {
     const R=6371, dLat=(b[0]-a[0])*Math.PI/180, dLng=(b[1]-a[1])*Math.PI/180;
     const q=Math.sin(dLat/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLng/2)**2;
@@ -130,8 +136,10 @@ document.addEventListener('DOMContentLoaded', function() {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(petugasRuteMap);
     L.control.zoom({position:'topright'}).addTo(petugasRuteMap);
     const awalIc=L.divIcon({html:'<div style="background:#2563eb;padding:3px 8px;border-radius:9999px;color:#fff;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">Awal</div>',className:'',iconAnchor:[24,10]});
-    L.marker([5.183,97.148],{icon:awalIc}).addTo(petugasRuteMap);
-    L.circleMarker([5.183,97.148],{radius:10,fillColor:'#2563eb',color:'#fff',weight:2,fillOpacity:1}).addTo(petugasRuteMap);
+    const firstOrigin=document.getElementById('p-awal').selectedOptions[0];
+    const awalPoint=[Number(firstOrigin?.dataset.lat||5.183),Number(firstOrigin?.dataset.lng||97.148)];
+    L.marker(awalPoint,{icon:awalIc}).addTo(petugasRuteMap);
+    L.circleMarker(awalPoint,{radius:10,fillColor:'#2563eb',color:'#fff',weight:2,fillOpacity:1}).addTo(petugasRuteMap);
     const firstShelter = document.getElementById('p-tujuan').selectedOptions[0];
     if(firstShelter) {
         const shelterPoint=[Number(firstShelter.dataset.lat||5.182),Number(firstShelter.dataset.lng||97.142)];
@@ -143,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if(road.coordinates.length>1) L.polyline(road.coordinates,{color:roadColors[road.status]||roadColors.unknown,weight:5,opacity:0.8}).addTo(petugasRuteMap);
     });
     const si=L.divIcon({html:'<div style="background:#16a34a;width:20px;height:20px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;"><svg width="10" height="10" viewBox="0 0 24 24" fill="white"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>',className:'',iconSize:[20,20],iconAnchor:[10,10]});
-    [[5.182,97.142],[5.170,97.150],[5.195,97.165],[5.180,97.160],[5.173,97.138]].forEach(s=>L.marker(s,{icon:si}).addTo(petugasRuteMap));
+    shelterMarkers.forEach(s=>L.marker(s,{icon:si}).addTo(petugasRuteMap));
 });
 function showSugP(id){document.getElementById(id+'-sug-p').classList.remove('hidden');}
 function hideSugP(id,d){setTimeout(()=>document.getElementById(id+'-sug-p').classList.add('hidden'),d);}

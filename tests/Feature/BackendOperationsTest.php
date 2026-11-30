@@ -11,7 +11,6 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\Volunteer;
 use App\Models\VolunteerNeed;
-use App\Models\VolunteerSkill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -154,22 +153,19 @@ class BackendOperationsTest extends TestCase
         ]);
     }
 
-    public function test_coordinator_can_assign_a_skill_matched_available_volunteer(): void
+    public function test_coordinator_can_assign_an_available_volunteer(): void
     {
         $coordinator = $this->makeUser('koordinator_relawan');
-        $skill = VolunteerSkill::create(['name' => 'Medis']);
         $volunteer = Volunteer::create([
             'name' => 'Relawan Uji',
             'phone' => '081234567890',
             'status' => 'available',
         ]);
-        $volunteer->skills()->attach($skill);
         $need = VolunteerNeed::create([
             'need_number' => 'RWT-TEST-1',
             'title' => 'Tim pertolongan pertama',
             'location' => 'Mon Geudong',
             'volunteers_required' => 1,
-            'required_skills' => ['Medis'],
             'priority' => 'high',
         ]);
 

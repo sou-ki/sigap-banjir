@@ -10,9 +10,9 @@
 
     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="flex gap-1 px-4 py-3 border-b border-gray-100">
-            <button class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-900 text-white">Penyaluran <span class="ml-1 bg-white/20 px-1.5 rounded-full">3</span></button>
-            <button class="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200">Pengiriman Stok 15</button>
-            <button class="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200">Aktivitas</button>
+            @foreach($statusLabels as $value => $label)
+            <a href="{{ route('petugas.riwayat-logistik', ['status' => $value]) }}" class="text-xs font-semibold px-3 py-1.5 rounded-lg {{ $status === $value ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">{{ $label }} <span class="ml-1 {{ $status === $value ? 'bg-white/20' : 'bg-white' }} px-1.5 rounded-full">{{ $value === 'all' ? $distributionCounts->sum() : (int) ($distributionCounts[$value] ?? 0) }}</span></a>
+            @endforeach
         </div>
 
         <div class="overflow-x-auto">
@@ -39,7 +39,8 @@
             </table>
         </div>
         <div class="px-4 py-3 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between">
-            <span>Menampilkan {{ $distributions->count() }} data.</span>
+            <span>Menampilkan {{ $distributions->firstItem() ?? 0 }}–{{ $distributions->lastItem() ?? 0 }} dari {{ $distributions->total() }} data.</span>
+            {{ $distributions->links() }}
         </div>
     </div>
 </div>

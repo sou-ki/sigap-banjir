@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     const si=L.divIcon({html:'<div style="background:#16a34a;width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;"><svg width="9" height="9" viewBox="0 0 24 24" fill="white"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>',className:'',iconSize:[18,18],iconAnchor:[9,9]});
-    [[5.182,97.142],[5.170,97.150],[5.195,97.165]].forEach(s=>L.marker(s,{icon:si}).addTo(map));
+    @json($mapShelters).forEach(s=>L.marker(s,{icon:si}).addTo(map));
 });
 document.querySelectorAll('.road-row').forEach(function (row) {
     row.addEventListener('click', function () {

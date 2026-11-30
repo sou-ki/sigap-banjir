@@ -97,7 +97,7 @@
             <div><label class="block text-sm font-medium text-gray-700 mb-1.5">Sumber Informasi</label><input name="information_source" type="text" maxlength="255" value="Survei Petugas" class="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>
         </div>
         <div class="flex gap-3 mt-5">
-            <button onclick="document.getElementById('modal-kebutuhan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Batal</button>
+            <button type="button" onclick="document.getElementById('modal-kebutuhan').classList.add('hidden')" class="flex-1 border border-gray-200 text-gray-700 text-sm font-semibold py-2.5 rounded-xl">Batal</button>
             <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl">Simpan Kebutuhan</button>
         </div>
         </form>

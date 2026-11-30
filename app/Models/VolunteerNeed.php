@@ -11,13 +11,8 @@ class VolunteerNeed extends Model
     protected $fillable = [
         'need_number', 'title', 'description', 'location', 'flood_report_id',
         'shelter_id', 'volunteers_required', 'volunteers_assigned',
-        'required_skills', 'priority', 'status', 'created_by',
+        'priority', 'status', 'created_by',
     ];
-
-    protected function casts(): array
-    {
-        return ['required_skills' => 'array'];
-    }
 
     public function floodReport(): BelongsTo
     {

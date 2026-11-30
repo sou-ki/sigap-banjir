@@ -40,7 +40,7 @@
                         <span class="text-xs font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0 {{ $pc[$priorityColor] }}">{{ ucfirst($k->priority) }}</span>
                     </div>
                     <p class="text-xs text-gray-400 mt-0.5">{{ $k->location }}</p>
-                    <p class="text-xs text-gray-500 mt-1">{{ $k->volunteers_assigned }}/{{ $k->volunteers_required }} relawan · {{ implode(', ', $k->required_skills ?? []) ?: 'Tanpa keahlian khusus' }}</p>
+                    <p class="text-xs text-gray-500 mt-1">{{ $k->volunteers_assigned }}/{{ $k->volunteers_required }} relawan</p>
                     @if($isSelected)
                     <p class="text-xs text-teal-600 font-medium mt-1">✓ Dipilih</p>
                     @endif
@@ -66,7 +66,6 @@
                     <div class="flex-1 min-w-0">
                         <p class="text-sm font-semibold text-gray-900">{{ $volunteer->name }}</p>
                         <p class="text-xs text-gray-500 mt-0.5">{{ $volunteer->phone }} · {{ $volunteer->domicile ?: 'Domisili belum diisi' }}</p>
-                        <p class="text-xs text-gray-400">{{ $volunteer->skills->pluck('name')->join(', ') ?: 'Belum ada data keahlian' }}</p>
                     </div>
                 </label>
                 @empty

@@ -107,7 +107,11 @@
             <div id="log-map"></div>
             <div class="bg-white border-t border-gray-100 p-3">
                 <p class="text-xs font-bold text-gray-700 mb-1">Aktivitas Logistik Terbaru</p>
+                @forelse($recentLogisticsActivity as $activity)
+                <p class="text-xs text-gray-500">{{ str_replace('_', ' ', ucfirst($activity->action)) }} · {{ $activity->user?->name ?? 'Sistem' }} · {{ $activity->created_at?->diffForHumans() }}</p>
+                @empty
                 <p class="text-xs text-gray-400">Belum ada aktivitas logistik.</p>
+                @endforelse
             </div>
         </div>
     </div>
@@ -119,13 +123,14 @@
 document.addEventListener('DOMContentLoaded', function() {
     const map = L.map('log-map',{zoomControl:false,attributionControl:false}).setView([5.1801,97.1500],13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
-    [[5.183,97.148,'#dc2626'],[5.178,97.153,'#f97316'],[5.175,97.145,'#dc2626'],[5.188,97.152,'#eab308']].forEach(function(p){
+    const reportPoints = @json($mapReports);
+    reportPoints.forEach(function(p){
         L.circleMarker([p[0],p[1]],{radius:12,fillColor:p[2],color:p[2],weight:2,fillOpacity:0.3}).addTo(map);
     });
     const si=L.divIcon({html:'<div style="background:#16a34a;width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;"><svg width="9" height="9" viewBox="0 0 24 24" fill="white"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></div>',className:'',iconSize:[18,18],iconAnchor:[9,9]});
-    [[5.182,97.142],[5.170,97.150],[5.195,97.165],[5.180,97.160]].forEach(s=>L.marker(s,{icon:si}).addTo(map));
-    // Triangle markers (needs)
-    [[5.183,97.153],[5.175,97.145]].forEach(function(p){const wi=L.divIcon({html:'<div style="background:#f97316;width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center;"><svg width="9" height="9" viewBox="0 0 24 24" fill="white"><path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/></svg></div>',className:'',iconSize:[16,16],iconAnchor:[8,8]});L.marker(p,{icon:wi}).addTo(map);});
+    @json($mapShelters).forEach(s=>L.marker(s,{icon:si}).addTo(map));
+    const wi=L.divIcon({html:'<div style="background:#f97316;width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center;"><svg width="9" height="9" viewBox="0 0 24 24" fill="white"><path d="M12 5.99L19.53 19H4.47L12 5.99M12 2L1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"/></svg></div>',className:'',iconSize:[16,16],iconAnchor:[8,8]});
+    @json($mapNeeds).forEach(p=>L.marker(p,{icon:wi}).addTo(map));
 });
 </script>
 @endpush
